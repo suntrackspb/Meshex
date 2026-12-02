@@ -10,7 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mirrorSettingsScope =>
-      'Mirror settings are saved for the selected node. Without a node, shared settings are used.';
+      'Mirror settings are saved for the selected node. Mirror-only mode has its own settings.';
 
   @override
   String get journalAir => 'Radio traffic';

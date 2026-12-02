@@ -33,6 +33,8 @@ abstract final class AppSettingKeys {
   /// Адрес зеркала как ввёл пользователь; по умолчанию пусто.
   static const mirrorAddress = 'mirror.address';
 
+  static const mirrorConfigKeys = [mirrorEnabled, mirrorAddress];
+
   /// Последний успешный ответ capabilities для нормализованного адреса.
   static String mirrorCapabilities(Uri baseUrl) =>
       'mirror.capabilities.$baseUrl';
@@ -941,31 +943,10 @@ class AppDatabase extends _$AppDatabase {
       settings?.deleteSetting(key) ??
       (delete(appSettings)..where((s) => s.key.equals(key))).go();
 
-  /// Mirror preferences belong to this database, bypassing shared settings.
-  /// Snapshot the shared defaults once, so later edits cannot affect other nodes.
-  Stream<MirrorConfig> watchMirrorConfig() async* {
-    final defaults = settings;
-    if (defaults != null) {
-      final enabled = await defaults.getSetting(AppSettingKeys.mirrorEnabled);
-      final address = await defaults.getSetting(AppSettingKeys.mirrorAddress);
-      await transaction(() async {
-        for (final entry in {
-          AppSettingKeys.mirrorEnabled: enabled ?? 'false',
-          AppSettingKeys.mirrorAddress: address ?? '',
-        }.entries) {
-          await into(appSettings).insert(
-            AppSettingsCompanion.insert(key: entry.key, value: entry.value),
-            mode: InsertMode.insertOrIgnore,
-          );
-        }
-      });
-    }
-    yield* (select(appSettings)..where(
-          (s) => s.key.isIn([
-            AppSettingKeys.mirrorEnabled,
-            AppSettingKeys.mirrorAddress,
-          ]),
-        ))
+  /// Настройки зеркала хранятся в этой базе. Без настроек зеркало выключено.
+  Stream<MirrorConfig> watchMirrorConfig() {
+    return (select(appSettings)
+          ..where((s) => s.key.isIn(AppSettingKeys.mirrorConfigKeys)))
         .watch()
         .map((rows) {
           final values = {for (final row in rows) row.key: row.value};

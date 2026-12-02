@@ -64,6 +64,10 @@ Future<int> migrateToNodeDbs(
   AppDatabase app,
   String Function(int num) fileFor,
 ) async {
+  // Удаляем старые общие настройки до возможного копирования файла базы.
+  await (app.delete(
+    app.appSettings,
+  )..where((s) => s.key.isIn(AppSettingKeys.mirrorConfigKeys))).go();
   final saved = await app.getSetting(AppSettingKeys.nodeDbs);
   if (saved != null) {
     final list = parseNodeDbs(saved);

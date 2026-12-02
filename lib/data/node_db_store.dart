@@ -288,7 +288,11 @@ class NodeDbStore {
         throw const FormatException('Это не база Meshex');
       }
       final own = settings
-          .where((s) => s.key != AppSettingKeys.nodeDbs)
+          .where(
+            (s) =>
+                s.key != AppSettingKeys.nodeDbs &&
+                !AppSettingKeys.mirrorConfigKeys.contains(s.key),
+          )
           .toList();
       if (own.isEmpty && recent.isEmpty) {
         throw const FormatException('В файле нет настроек приложения');

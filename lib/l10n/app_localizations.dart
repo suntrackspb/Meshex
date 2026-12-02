@@ -101,7 +101,7 @@ abstract class AppLocalizations {
   /// No description provided for @mirrorSettingsScope.
   ///
   /// In ru, this message translates to:
-  /// **'Настройки зеркала сохраняются для выбранной ноды. Без ноды используются общие настройки.'**
+  /// **'Настройки зеркала сохраняются для выбранной ноды. У режима «Без ноды» свои настройки зеркала.'**
   String get mirrorSettingsScope;
 
   /// No description provided for @journalAir.

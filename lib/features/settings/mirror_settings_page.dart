@@ -34,7 +34,7 @@ class _MirrorSettingsPageState extends ConsumerState<MirrorSettingsPage> {
     super.dispose();
   }
 
-  AppDatabase get _db => ref.read(mirrorSettingsDatabaseProvider);
+  AppDatabase get _db => ref.read(databaseProvider);
 
   /// Проверить адрес запросом к API и, если это зеркало, сохранить и включить.
   Future<void> _checkAndEnable() async {
@@ -99,7 +99,7 @@ class _MirrorSettingsPageState extends ConsumerState<MirrorSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final db = ref.watch(mirrorSettingsDatabaseProvider);
+    final db = ref.watch(databaseProvider);
     if (!identical(_scope, db)) {
       _scope = db;
       _loaded = false;

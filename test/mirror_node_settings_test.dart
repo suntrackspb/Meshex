@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meshex/app/providers.dart';
 import 'package:meshex/data/database.dart';
+import 'package:meshex/data/node_db_store.dart';
 import 'package:meshex/data/node_dbs.dart';
 import 'package:meshex/mirror/mirror_config.dart';
 
@@ -28,10 +29,10 @@ void main() {
   });
 
   test(
-    'nodes snapshot defaults, then address and enabled are independent',
+    'new nodes start off and keep their mirror preferences independent',
     () async {
-      expect(await a.watchMirrorConfig().first, initial);
-      expect(await b.watchMirrorConfig().first, initial);
+      expect(await a.watchMirrorConfig().first, MirrorConfig.off);
+      expect(await b.watchMirrorConfig().first, MirrorConfig.off);
       await a.saveMirrorConfig(second);
       await b.saveMirrorConfig(
         const MirrorConfig(address: 'first.example.org'),
@@ -55,7 +56,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final file = File('${dir.path}/node.sqlite');
       final first = AppDatabase(NativeDatabase(file), shared);
-      expect(await first.watchMirrorConfig().first, initial);
+      expect(await first.watchMirrorConfig().first, MirrorConfig.off);
       await first.saveMirrorConfig(second);
       await first.close();
       await shared.saveMirrorConfig(const MirrorConfig());
@@ -68,17 +69,47 @@ void main() {
     },
   );
 
+  test('deleting a node database resets its mirror configuration', () async {
+    final dir = Directory.systemTemp.createTempSync('mirror_settings');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    const node = 42;
+    final store = NodeDbStore(dir.path, shared);
+    final file = File(store.path(node));
+    final original = AppDatabase(NativeDatabase(file), shared);
+    try {
+      await original.saveMirrorConfig(second);
+    } finally {
+      await original.close();
+    }
+
+    await store.delete(node, noNodeDb);
+    expect(await file.exists(), isFalse);
+
+    final recreated = AppDatabase(NativeDatabase(file), shared);
+    try {
+      expect(await recreated.watchMirrorConfig().first, MirrorConfig.off);
+      expect(await shared.watchMirrorConfig().first, initial);
+    } finally {
+      await recreated.close();
+    }
+  });
+
   test(
-    'switching nodes immediately clears previous config; no-node uses shared',
+    'switching databases clears previous config; no-node has its own settings',
     () async {
       await a.saveMirrorConfig(second);
-      await b.saveMirrorConfig(const MirrorConfig());
+      final withoutNode = AppDatabase(NativeDatabase.memory(), shared);
+      addTearDown(withoutNode.close);
       final container = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(shared),
-          databaseProvider.overrideWith(
-            (ref) => ref.watch(activeNodeDbProvider) == 1 ? a : b,
-          ),
+          databaseProvider.overrideWith((ref) {
+            return switch (ref.watch(activeNodeDbProvider)) {
+              noNodeDb => withoutNode,
+              1 => a,
+              _ => b,
+            };
+          }),
         ],
       );
       addTearDown(container.dispose);
@@ -93,15 +124,21 @@ void main() {
         throw StateError('Mirror config did not load');
       }
 
-      expect(await loaded(), initial);
+      expect(await loaded(), MirrorConfig.off);
+      expect(container.read(mirrorRealtimeProvider), isNull);
       container.read(activeNodeDbProvider.notifier).state = 1;
       expect(container.read(mirrorConfigProvider).value, isNull);
       expect(await loaded(), second);
       container.read(activeNodeDbProvider.notifier).state = 2;
       expect(container.read(mirrorConfigProvider).value, isNull);
       expect(await loaded(), MirrorConfig.off);
+      expect(container.read(mirrorApiProvider), isNull);
+      expect(container.read(mirrorRealtimeProvider), isNull);
       container.read(activeNodeDbProvider.notifier).state = noNodeDb;
-      expect(await loaded(), initial);
+      expect(await loaded(), MirrorConfig.off);
+      await withoutNode.saveMirrorConfig(second);
+      expect(await withoutNode.watchMirrorConfig().first, second);
+      expect(await shared.watchMirrorConfig().first, initial);
     },
   );
 }

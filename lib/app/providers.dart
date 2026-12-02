@@ -69,8 +69,8 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 /// подключения — [noNodeDb]). Задаётся при старте и на `myInfo`.
 final activeNodeDbProvider = StateProvider<int>((ref) => noNodeDb);
 
-/// База активной ноды: её ноды, каналы, сообщения и копия зеркала.
-/// Настройки и недавние она берёт из общей.
+/// База активной ноды или режима без ноды: данные и настройки зеркала.
+/// Общие настройки и недавние подключения берёт из базы приложения.
 final databaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase.forNode(
     ref.watch(activeNodeDbProvider),
@@ -286,22 +286,14 @@ final radioProvider = ChangeNotifierProvider<RadioSession>((ref) {
   return session;
 });
 
-/// Без ноды используем общие настройки; иначе — базу выбранной ноды.
-final mirrorSettingsDatabaseProvider = Provider<AppDatabase>(
-  (ref) => ref.watch(activeNodeDbProvider) == noNodeDb
-      ? ref.watch(appDatabaseProvider)
-      : ref.watch(databaseProvider),
-);
-
 final _mirrorConfigForDatabaseProvider = StreamProvider.autoDispose
     .family<MirrorConfig, AppDatabase>((ref, db) => db.watchMirrorConfig());
 
 /// A fresh scoped provider prevents the previous node's config leaking while
 /// the new database loads (including starting its mirror subscription).
 final mirrorConfigProvider = Provider<AsyncValue<MirrorConfig>>(
-  (ref) => ref.watch(
-    _mirrorConfigForDatabaseProvider(ref.watch(mirrorSettingsDatabaseProvider)),
-  ),
+  (ref) =>
+      ref.watch(_mirrorConfigForDatabaseProvider(ref.watch(databaseProvider))),
 );
 
 /// Показывать ли данные зеркала. Выключили — данные зеркала скрыты (не удалены).

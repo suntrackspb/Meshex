@@ -10,7 +10,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get mirrorSettingsScope =>
-      'Настройки зеркала сохраняются для выбранной ноды. Без ноды используются общие настройки.';
+      'Настройки зеркала сохраняются для выбранной ноды. У режима «Без ноды» свои настройки зеркала.';
 
   @override
   String get journalAir => 'Эфир';

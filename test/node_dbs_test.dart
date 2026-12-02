@@ -5,9 +5,14 @@ import 'package:drift/native.dart';
 import 'package:meshex/data/database.dart';
 import 'package:meshex/data/node_db_store.dart';
 import 'package:meshex/data/node_dbs.dart';
+import 'package:meshex/mirror/mirror_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  const legacyMirror = MirrorConfig(
+    enabled: true,
+    address: 'mirror.example.org',
+  );
   storeTests();
   group('useNodeDb', () {
     test('новая база — первой', () {
@@ -67,6 +72,7 @@ void main() {
 
     test('данные уходят в базу своей ноды, настройки остаются', () async {
       await seed();
+      await app.saveMirrorConfig(legacyMirror);
       expect(await migrateToNodeDbs(app, fileFor), 42);
 
       expect(await app.select(app.messages).get(), isEmpty);
@@ -74,6 +80,8 @@ void main() {
       expect(await app.getSetting(AppSettingKeys.theme), 'dark');
       expect(await app.watchRecent().first, hasLength(1));
       expect(await app.getSetting(AppSettingKeys.nodeDbs), '[42]');
+      expect(await app.getSetting(AppSettingKeys.mirrorEnabled), isNull);
+      expect(await app.getSetting(AppSettingKeys.mirrorAddress), isNull);
 
       // Копия открывается как обычная база и не пересоздаётся миграцией.
       final node = AppDatabase(NativeDatabase(File(fileFor(42))), app);
@@ -81,6 +89,7 @@ void main() {
       expect(msgs.single.body, 'привет');
       // Настройки — из общей базы.
       expect(await node.getSetting(AppSettingKeys.theme), 'dark');
+      expect(await node.watchMirrorConfig().first, MirrorConfig.off);
       await node.close();
     });
 
@@ -88,7 +97,10 @@ void main() {
       await seed();
       await migrateToNodeDbs(app, fileFor);
       await app.setSetting(AppSettingKeys.nodeDbs, '[5, 42]');
+      await app.saveMirrorConfig(legacyMirror);
       expect(await migrateToNodeDbs(app, fileFor), 5);
+      expect(await app.getSetting(AppSettingKeys.mirrorEnabled), isNull);
+      expect(await app.getSetting(AppSettingKeys.mirrorAddress), isNull);
     });
 
     test('пустая база — без файла, база без ноды', () async {
@@ -227,6 +239,8 @@ void storeTests() {
     test('база приложения: экспорт → импорт на месте', () async {
       await app.setSetting(AppSettingKeys.theme, 'dark');
       await app.touchRecent('ble', 'AA', 'SUNs', 1);
+      await app.setSetting(AppSettingKeys.mirrorEnabled, 'true');
+      await app.setSetting(AppSettingKeys.mirrorAddress, 'mirror.example.org');
       final bytes = await store.exportApp();
       await app.setSetting(AppSettingKeys.theme, 'light');
       await app.forgetRecent('ble', 'AA');
@@ -237,6 +251,8 @@ void storeTests() {
       expect(await app.watchRecent().first, hasLength(1));
       // Список баз — свой, про файлы этого устройства.
       expect(await app.getSetting(AppSettingKeys.nodeDbs), '[1]');
+      expect(await app.getSetting(AppSettingKeys.mirrorEnabled), isNull);
+      expect(await app.getSetting(AppSettingKeys.mirrorAddress), isNull);
     });
 
     test('база ноды как база приложения — отказ', () async {

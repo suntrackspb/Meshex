@@ -1,5 +1,5 @@
 {
-  "mirrorSettingsScope": "Mirror settings are saved for the selected node. Without a node, shared settings are used.",
+  "mirrorSettingsScope": "Mirror settings are saved for the selected node. Mirror-only mode has its own settings.",
   "journalAir": "Radio traffic",
   "@@locale": "en",
   "sendMapReport": "Send MAP_REPORT",

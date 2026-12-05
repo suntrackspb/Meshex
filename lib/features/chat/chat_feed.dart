@@ -105,11 +105,10 @@ class _ChatFeedState extends ConsumerState<ChatFeed> {
     if (!mounted || id != widget.id) return;
     final limit = ref.read(feedLimitProvider(id).notifier);
     final want = feedLimitForUnread(limit.state, unread);
-    if (want != limit.state) {
-      limit.state = want;
-      await ref.read(feedMessagesProvider(id).future);
-    }
-    if (!mounted || id != widget.id) return;
+    if (want != limit.state) limit.state = want;
+    // Подписка прошлого посещения могла остаться с историей до новых
+    // сообщений. Начальную позицию выбираем по свежей выборке из БД.
+    ref.invalidate(feedMessagesProvider(id));
     setState(() {
       _entryMark = mark;
       _entryReady = true;
@@ -217,7 +216,9 @@ class _ChatFeedState extends ConsumerState<ChatFeed> {
   Widget build(BuildContext context) {
     final id = widget.id;
     final target = ChatTarget.parse(id);
-    final messages = ref.watch(feedMessagesProvider(id));
+    final messages = _entryReady
+        ? ref.watch(feedMessagesProvider(id))
+        : const AsyncLoading<List<Message>>();
     // Держим недавние реакции загруженными к открытию меню сообщения.
     ref.watch(recentReactionsProvider);
     final nodes = {
@@ -311,6 +312,7 @@ class _ChatFeedState extends ConsumerState<ChatFeed> {
         children: [
           Expanded(
             child: messages.when(
+              skipLoadingOnRefresh: false,
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) =>
                   EmptyState(icon: Icons.error_outline, text: '$e'),
@@ -319,7 +321,6 @@ class _ChatFeedState extends ConsumerState<ChatFeed> {
                   key: ValueKey(id),
                   feedId: id,
                   unreadAfter: _entryMark,
-                  ready: _entryReady,
                   unread: ref.watch(unreadCountProvider(id)).value ?? 0,
                   onSeen: _seen,
                   messages: feed.shown,
@@ -559,7 +560,6 @@ class _MessageList extends ConsumerStatefulWidget {
     super.key,
     required this.feedId,
     required this.unreadAfter,
-    required this.ready,
     required this.unread,
     required this.onSeen,
     required this.messages,
@@ -584,9 +584,6 @@ class _MessageList extends ConsumerStatefulWidget {
 
   /// Входящие новее — «новые»: над самым старым из них разделитель.
   final DateTime? unreadAfter;
-
-  /// Отметка входа известна, лента догружена — можно позиционировать.
-  final bool ready;
 
   /// Непрочитанных сейчас — счётчик на кнопке «вниз».
   final int unread;
@@ -695,6 +692,10 @@ class _MessageListState extends ConsumerState<_MessageList> {
   /// При возврате — место остановки, при первом входе — непрочитанные.
   Future<void> _position() async {
     if (!mounted) return;
+    if (_visible.isEmpty) {
+      _positioned = false;
+      return;
+    }
     final saved = _positions[widget.feedId];
     final anchor = saved == null
         ? -1
@@ -715,7 +716,13 @@ class _MessageListState extends ConsumerState<_MessageList> {
       // jumpTo меняет offset сразу, геометрию пузырей — на следующем кадре.
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      if (found && anchor >= 0) {
+      if (!found) {
+        // Лента могла измениться во время прокрутки. Повторим при следующей
+        // сборке списка, не записывая прочитанное с промежуточного экрана.
+        _positioned = false;
+        return;
+      }
+      if (anchor >= 0) {
         final viewport =
             _listKey.currentContext?.findRenderObject() as RenderBox?;
         final box =
@@ -811,6 +818,7 @@ class _MessageListState extends ConsumerState<_MessageList> {
         visible.add(m);
       }
     }
+    _visible = visible;
     if (visible.isEmpty && !canLoadMore) {
       return EmptyState(
         icon: Icons.chat_bubble_outline,
@@ -819,9 +827,8 @@ class _MessageListState extends ConsumerState<_MessageList> {
     }
     final more = canLoadMore ? 1 : 0;
     final positions = bubblePositions(visible);
-    _visible = visible;
     final firstNew = firstUnreadIndex(visible, w.unreadAfter);
-    if (!_positioned && w.ready) {
+    if (!_positioned && visible.isNotEmpty) {
       _positioned = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _position());
     } else if (_settled) {
@@ -843,7 +850,8 @@ class _MessageListState extends ConsumerState<_MessageList> {
         if (n is ScrollEndNotification) {
           WidgetsBinding.instance.addPostFrameCallback((_) => _reportSeen());
         }
-        if (canLoadMore &&
+        if (_settled &&
+            canLoadMore &&
             !loadingMore &&
             n.metrics.extentAfter < 400 &&
             n is ScrollUpdateNotification) {

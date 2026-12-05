@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,11 +39,22 @@ Message message(int minute) => Message(
 );
 
 void main() {
-  for (final minute in [10, 80, 0]) {
+  for (final (minute, cached) in [
+    (10, false),
+    (80, false),
+    (0, false),
+    (80, true),
+  ]) {
     final hasMark = minute > 0;
     testWidgets(
-      'opens unread and resumes after partial reading (mark: $minute)',
+      'opens unread and resumes after partial reading (mark: $minute, cached: $cached)',
       (t) async {
+        if (cached) {
+          t.view.devicePixelRatio = 3;
+          t.view.physicalSize = const Size(1170, 2532);
+          addTearDown(t.view.resetDevicePixelRatio);
+          addTearDown(t.view.resetPhysicalSize);
+        }
         final db = AppDatabase(NativeDatabase.memory());
         if (hasMark) {
           await db.setSetting(
@@ -50,6 +63,15 @@ void main() {
           );
         }
         final feed = [for (var i = 100; i > 0; i--) message(i)];
+        // При повторном входе в Services счётчик уже видит 20 новых,
+        // а последнее значение подписки на ленту ещё от прошлого посещения.
+        var snapshot = cached ? feed.sublist(100 - minute) : feed;
+        final updates = StreamController<List<Message>>.broadcast();
+        Stream<List<Message>> query() async* {
+          yield List.of(snapshot);
+          yield* updates.stream;
+        }
+
         final container = ProviderContainer(
           overrides: [
             databaseProvider.overrideWithValue(db),
@@ -63,14 +85,29 @@ void main() {
                 ChatChannel(key: 'test', title: 'Test', index: 0),
               ]),
             ),
-            feedMessagesProvider(
-              'test',
-            ).overrideWith((_) => Stream.value(feed)),
+            feedMessagesProvider('test').overrideWith((_) => query()),
             unreadCountProvider(
               'test',
             ).overrideWith((_) => Stream.value(100 - minute)),
           ],
         );
+        if (cached) {
+          final previous = container.listen(
+            feedMessagesProvider('test'),
+            (_, _) {},
+          );
+          await t.pump();
+          expect(
+            container
+                .read(feedMessagesProvider('test'))
+                .requireValue
+                .first
+                .rxTime,
+            at(minute),
+          );
+          previous.close();
+          snapshot = feed;
+        }
         final subscription = container.listen(
           feedReadProvider('test'),
           (_, _) {},
@@ -78,6 +115,7 @@ void main() {
         addTearDown(() async {
           subscription.close();
           container.dispose();
+          await updates.close();
           await db.close();
         });
         var open = true;
@@ -86,6 +124,7 @@ void main() {
           UncontrolledProviderScope(
             container: container,
             child: MaterialApp(
+              theme: ThemeData(platform: TargetPlatform.iOS),
               locale: const Locale('ru'),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -109,6 +148,10 @@ void main() {
         }
 
         await settle();
+        if (cached) {
+          updates.add(feed);
+          await settle();
+        }
         final scroll = find
             .descendant(
               of: find.byType(ChatFeed),
@@ -120,6 +163,11 @@ void main() {
         expect(find.text('Новые сообщения').hitTestable(), findsOneWidget);
         final dividerTop = t.getTopLeft(find.text('Новые сообщения')).dy;
         expect(dividerTop, lessThan(t.getTopLeft(scroll).dy + 120));
+        expect(
+          find.text('message ${minute + 1}').hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.text('message 100').hitTestable(), findsNothing);
         final mark = await t.runAsync<String?>(
           () => db.getSetting(readSettingKey('test')),
         );
@@ -144,7 +192,6 @@ void main() {
         await settle();
         // Новые сообщения во время отсутствия не сдвигают место чтения.
         feed.insertAll(0, [message(102), message(101)]);
-        container.invalidate(feedMessagesProvider('test'));
         update(() => open = true);
         await settle();
         expect(t.getTopLeft(find.text(anchorText)).dy, closeTo(stoppedTop, 2));

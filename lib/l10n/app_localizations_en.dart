@@ -5106,6 +5106,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not load settings. Using the last saved settings, if available.';
 
   @override
+  String get mirrorCapabilitiesResponseUnavailable =>
+      'The server response is unavailable.';
+
+  @override
   String get incomingMessageColor => 'Incoming message color';
 
   @override

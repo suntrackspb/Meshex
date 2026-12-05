@@ -315,11 +315,13 @@ final mirrorApiProvider = Provider<MirrorApi?>((ref) {
 /// Свежие capabilities; при ошибке — последний успешный ответ этого зеркала.
 /// Общая база сохраняет их между запусками и переключениями нод.
 final mirrorCapabilitiesLoadProvider =
-    FutureProvider<({MirrorCapabilities? capabilities, bool refreshed})>((
-      ref,
-    ) async {
+    FutureProvider<
+      ({MirrorCapabilities? capabilities, bool refreshed, String? responseJson})
+    >((ref) async {
       final api = ref.watch(mirrorApiProvider);
-      if (api == null) return (capabilities: null, refreshed: false);
+      if (api == null) {
+        return (capabilities: null, refreshed: false, responseJson: null);
+      }
       final db = ref.watch(appDatabaseProvider);
       final key = AppSettingKeys.mirrorCapabilities(api.baseUrl);
       MirrorCapabilities? cachedCaps;
@@ -330,21 +332,27 @@ final mirrorCapabilitiesLoadProvider =
           api.fallbackBaseUrl ??= cachedCaps.sseBaseUrl;
         }
       } catch (_) {}
-      MirrorCapabilities capabilities;
+      final ({MirrorCapabilities capabilities, String? responseJson}) result;
       try {
-        capabilities = await api.capabilities();
+        result = await api.capabilities();
       } catch (_) {
         return (
           capabilities: cachedCaps ?? MirrorCapabilities.none,
           refreshed: false,
+          responseJson: null,
         );
       }
+      final capabilities = result.capabilities;
       api.fallbackBaseUrl = capabilities.sseBaseUrl;
       // Сбой записи не отменяет успешно полученный ответ.
       try {
         await db.setSetting(key, jsonEncode(capabilities.toJson()));
       } catch (_) {}
-      return (capabilities: capabilities, refreshed: true);
+      return (
+        capabilities: capabilities,
+        refreshed: true,
+        responseJson: result.responseJson,
+      );
     });
 
 final mirrorCapabilitiesProvider = FutureProvider<MirrorCapabilities?>((

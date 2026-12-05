@@ -61,7 +61,16 @@ class LinkBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final level = linkLevel(ref.watch(radioProvider.select((r) => r.state)));
-    final mirror = mirrorLevel(ref.watch(mirrorRealtimeProvider)?.state);
+    final realtime = ref.watch(mirrorRealtimeProvider);
+    final mirror = mirrorLevel(realtime?.state);
+    final (transportLetter, transportName) = switch ((
+      mirror,
+      realtime?.transport,
+    )) {
+      (LinkLevel.connected, MirrorTransport.ws) => ('W', 'WebSocket'),
+      (LinkLevel.connected, MirrorTransport.sse) => ('S', 'SSE'),
+      _ => (null, null),
+    };
     final node = ref.watch(linkNodeProvider).value;
     final name = node?.shortName ?? '';
     if (name.isEmpty && mirror == null) return const SizedBox.shrink();
@@ -86,13 +95,32 @@ class LinkBadge extends ConsumerWidget {
         children: [
           if (mirror != null)
             Tooltip(
-              message: context.l10n.mirror_871d44((mirrorStatus).toString()),
+              message: context.l10n.mirror_871d44(
+                transportName == null
+                    ? mirrorStatus
+                    : '$mirrorStatus ($transportName)',
+              ),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => context.go('/settings/mirror'),
                 child: Padding(
                   padding: pad,
-                  child: Icon(Icons.public, size: 18, color: _color(mirror)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (transportLetter != null) ...[
+                        ExcludeSemantics(
+                          child: Text(
+                            transportLetter,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        const SizedBox(width: Tokens.s4),
+                      ],
+                      Icon(Icons.public, size: 18, color: _color(mirror)),
+                    ],
+                  ),
                 ),
               ),
             ),

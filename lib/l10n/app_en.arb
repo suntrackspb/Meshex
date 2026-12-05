@@ -1549,6 +1549,7 @@
   "mirrorCapabilitiesRefresh": "Reload server settings",
   "mirrorCapabilitiesUpdated": "Mirror settings updated",
   "mirrorCapabilitiesUnavailable": "Could not load settings. Using the last saved settings, if available.",
+  "mirrorCapabilitiesResponseUnavailable": "The server response is unavailable.",
   "incomingMessageColor": "Incoming message color",
   "defaultMessageColor": "Default",
   "messageInfoColor": "Message information text color",

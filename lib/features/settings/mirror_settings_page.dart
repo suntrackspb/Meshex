@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:meshex/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,11 +29,42 @@ class _MirrorSettingsPageState extends ConsumerState<MirrorSettingsPage> {
   bool _refreshing = false;
   String? _error;
   String? _ok;
+  Timer? _disclosureTapWindow;
+  int _disclosureTaps = 0;
+  bool _showCapabilities = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The Settings tab can stay mounted when another tab is selected.
+    final tabActive = TickerMode.valuesOf(context).enabled;
+    final routeCurrent = ModalRoute.isCurrentOf(context);
+    if (!tabActive || routeCurrent == false) _resetDisclosure();
+  }
 
   @override
   void dispose() {
+    _disclosureTapWindow?.cancel();
     _address.dispose();
     super.dispose();
+  }
+
+  void _resetDisclosure() {
+    _disclosureTapWindow?.cancel();
+    _disclosureTaps = 0;
+    _showCapabilities = false;
+  }
+
+  void _tapDisclosure() {
+    if (_disclosureTaps == 0) {
+      _disclosureTapWindow = Timer(const Duration(seconds: 10), () {
+        _disclosureTaps = 0;
+      });
+    }
+    if (++_disclosureTaps == 10) {
+      _disclosureTapWindow?.cancel();
+      setState(() => _showCapabilities = true);
+    }
   }
 
   AppDatabase get _db => ref.read(databaseProvider);
@@ -102,6 +135,7 @@ class _MirrorSettingsPageState extends ConsumerState<MirrorSettingsPage> {
     final db = ref.watch(databaseProvider);
     if (!identical(_scope, db)) {
       _scope = db;
+      _resetDisclosure();
       _loaded = false;
       _checking = false;
       _refreshing = false;
@@ -172,7 +206,10 @@ class _MirrorSettingsPageState extends ConsumerState<MirrorSettingsPage> {
                       }),
                       onSubmitted: (_) => _checkAndEnable(),
                     ),
-                    const _ServerDisclosure(),
+                    _ServerDisclosure(
+                      onTap: _tapDisclosure,
+                      showCapabilities: _showCapabilities,
+                    ),
                     Wrap(
                       alignment: WrapAlignment.center,
                       spacing: Tokens.s12,
@@ -265,32 +302,59 @@ class _MirrorSettingsPageState extends ConsumerState<MirrorSettingsPage> {
 }
 
 /// Видно до первой проверки адреса: даже она раскрывает IP серверу.
-class _ServerDisclosure extends StatelessWidget {
-  const _ServerDisclosure();
+class _ServerDisclosure extends ConsumerWidget {
+  const _ServerDisclosure({
+    required this.onTap,
+    required this.showCapabilities,
+  });
+
+  final VoidCallback onTap;
+  final bool showCapabilities;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(Tokens.s16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(Tokens.radiusM),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.connectingToACommunityServer_a8bcbd,
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: Tokens.s8),
-          Text(context.l10n.youChooseTheServerItsOperator_f140c4),
-          const SizedBox(height: Tokens.s8),
-          Text(context.l10n.whenCheckingAnAddressOrConnecting_ac269f),
-          const SizedBox(height: Tokens.s8),
-          Text(context.l10n.theServerMayAlsoOfferImage_a319bd),
-        ],
+    final strings = context.l10n;
+    final response = showCapabilities
+        ? ref.watch(mirrorCapabilitiesLoadProvider)
+        : null;
+    final responseJson = response?.value?.responseJson;
+    return GestureDetector(
+      onTap: showCapabilities ? null : onTap,
+      child: Container(
+        padding: const EdgeInsets.all(Tokens.s16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(Tokens.radiusM),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              showCapabilities
+                  ? 'GET /api/v1/capabilities'
+                  : strings.connectingToACommunityServer_a8bcbd,
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: Tokens.s8),
+            if (showCapabilities)
+              if (responseJson != null)
+                SelectableText(responseJson, style: Tokens.mono)
+              else
+                Text(
+                  response?.isLoading == true
+                      ? strings.waiting_5813a9
+                      : strings.mirrorCapabilitiesResponseUnavailable,
+                )
+            else ...[
+              Text(strings.youChooseTheServerItsOperator_f140c4),
+              const SizedBox(height: Tokens.s8),
+              Text(strings.whenCheckingAnAddressOrConnecting_ac269f),
+              const SizedBox(height: Tokens.s8),
+              Text(strings.theServerMayAlsoOfferImage_a319bd),
+            ],
+          ],
+        ),
       ),
     );
   }

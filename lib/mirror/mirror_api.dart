@@ -111,11 +111,18 @@ class MirrorApi {
   Future<void> checkVersion() => _get('api/avatar-frames');
 
   /// Что умеет экземпляр. Старое зеркало без этой ручки — ничего (404).
-  Future<MirrorCapabilities> capabilities() async {
+  Future<({MirrorCapabilities capabilities, String? responseJson})>
+  capabilities() async {
     try {
-      return MirrorCapabilities.parse(await _get('api/v1/capabilities'));
+      final response = await _get('api/v1/capabilities');
+      return (
+        capabilities: MirrorCapabilities.parse(response),
+        responseJson: const JsonEncoder.withIndent('  ').convert(response),
+      );
     } on MirrorApiException catch (e) {
-      if (e.status == 404) return MirrorCapabilities.none;
+      if (e.status == 404) {
+        return (capabilities: MirrorCapabilities.none, responseJson: null);
+      }
       rethrow;
     }
   }

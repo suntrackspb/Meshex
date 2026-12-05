@@ -5109,6 +5109,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось загрузить настройки. Используются последние сохранённые, если они есть.';
 
   @override
+  String get mirrorCapabilitiesResponseUnavailable =>
+      'Ответ сервера недоступен.';
+
+  @override
   String get incomingMessageColor => 'Цвет входящих сообщений';
 
   @override

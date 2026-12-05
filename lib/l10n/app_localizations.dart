@@ -8964,6 +8964,12 @@ abstract class AppLocalizations {
   /// **'Не удалось загрузить настройки. Используются последние сохранённые, если они есть.'**
   String get mirrorCapabilitiesUnavailable;
 
+  /// No description provided for @mirrorCapabilitiesResponseUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ответ сервера недоступен.'**
+  String get mirrorCapabilitiesResponseUnavailable;
+
   /// No description provided for @incomingMessageColor.
   ///
   /// In ru, this message translates to:

@@ -18,11 +18,14 @@ void main() {
       addTearDown(db.close);
       final url = Uri.parse('https://mirror.example.org');
       var requests = 0;
-      Future<({MirrorCapabilities? capabilities, bool refreshed})> launch(
-        Uri base,
-        int status,
-        Object body,
-      ) async {
+      Future<
+        ({
+          MirrorCapabilities? capabilities,
+          bool refreshed,
+          String? responseJson,
+        })
+      >
+      launch(Uri base, int status, Object body) async {
         final api = MirrorApi(
           base,
           client: MockClient((_) async {
@@ -46,6 +49,7 @@ void main() {
 
       final original = {
         'name': 'Mirror',
+        'future_feature': {'enabled': true},
         'operator': {'contact': 'admin@example.org'},
         'images': {
           'enabled': true,
@@ -62,9 +66,12 @@ void main() {
           'notices': true,
         },
       };
-      expect((await launch(url, 200, original)).refreshed, isTrue);
+      final fresh = await launch(url, 200, original);
+      expect(fresh.refreshed, isTrue);
+      expect(jsonDecode(fresh.responseJson!), original);
       final offline = await launch(url, 503, {});
       expect(offline.refreshed, isFalse);
+      expect(offline.responseJson, isNull);
       expect(
         offline.capabilities!.toJson(),
         (await launch(url, 200, original)).capabilities!.toJson(),
@@ -80,7 +87,9 @@ void main() {
       expect((await launch(url, 200, {})).capabilities!.images, isNull);
       expect((await launch(url, 503, {})).capabilities!.images, isNull);
       await launch(url, 200, original);
-      expect((await launch(url, 404, {})).refreshed, isTrue);
+      final missing = await launch(url, 404, {});
+      expect(missing.refreshed, isTrue);
+      expect(missing.responseJson, isNull);
       expect((await launch(url, 503, {})).capabilities!.reports, isNull);
       expect(requests, 9);
     },

@@ -13,7 +13,7 @@ class ChatSearchDelegate extends SearchDelegate<Message?> {
     String? searchLabel,
   }) : super(searchFieldLabel: searchLabel);
 
-  final Future<List<Message>> Function(String query) search;
+  final Stream<List<Message>> Function(String query) search;
   final Map<int, Node> nodes;
 
   @override
@@ -41,10 +41,10 @@ class ChatSearchDelegate extends SearchDelegate<Message?> {
     if (q.length < 2) {
       return Center(child: Text(context.l10n.enterAtLeastCharacters_ffcd3a));
     }
-    return FutureBuilder<List<Message>>(
+    return StreamBuilder<List<Message>>(
       // Ключ — запрос: новый ввод — новый поиск.
       key: ValueKey(q),
-      future: search(q),
+      stream: search(q),
       builder: (context, snap) {
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());

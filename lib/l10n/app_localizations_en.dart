@@ -2213,6 +2213,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get report_5405a3 => 'Report';
 
   @override
+  String get reportMessageAction => 'Report message';
+
+  @override
+  String get reportMessageTitle => 'Report this message?';
+
+  @override
+  String get contentReportFailed => 'Could not send the report. Try again.';
+
+  @override
+  String get imageRemovedByModeration => 'Image removed by moderation';
+
+  @override
   String get reportThisImage_07a666 => 'Report this image?';
 
   @override

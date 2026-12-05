@@ -9,12 +9,15 @@ import '../core/stickers/wire_codec.dart';
 import '../mirror/mirror_models.dart';
 import 'database.dart';
 import 'message_content.dart';
+import 'mirror_removals.dart';
 
 /// Складывает данные зеркала в ту же БД, что и эфир.
 /// Склейка сообщений — по (packetId, fromNum), как в iOS-клиенте; данные эфира
 /// (SNR, хопы, время приёма своей нодой) зеркало не перезаписывает.
 class MirrorIngest {
-  MirrorIngest(this.db);
+  MirrorIngest(this.db, {this.mirror});
+
+  final Uri? mirror;
 
   final AppDatabase db;
 
@@ -40,6 +43,13 @@ class MirrorIngest {
           : (nodeNumFromId(m.toId!) ?? broadcastNum);
 
       await db.transaction(() async {
+        final mirror = this.mirror;
+        if (mirror != null) {
+          final removed = await db.removedMirrorMessages(mirror);
+          if (removed.contains(mirrorRemovalKey(m.id, from, m.packetId))) {
+            return;
+          }
+        }
         final packetId = m.packetId ?? -m.id;
         final idOwner = await (db.select(
           db.messages,

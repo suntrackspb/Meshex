@@ -75,7 +75,7 @@ void main() {
     );
   });
 
-  test('жалоба подписана нодой', () async {
+  test('жалоба отправляется без ключа и идентификатора ноды', () async {
     late http.Request sent;
     final up = ImageUploader(
       Uri.parse('https://i.jab.su/'),
@@ -85,18 +85,12 @@ void main() {
         return http.Response('{"ok":true}', 200);
       }),
     );
-    await up.report(
-      'Ab3dE5f',
-      'спам',
-      node: node,
-      nodePrivateKey: nodePriv,
-      now: DateTime.fromMillisecondsSinceEpoch(ts * 1000),
-    );
+    await up.report('Ab3dE5f', 'спам');
     expect(sent.url.toString(), 'https://i.jab.su/api/v1/Ab3dE5f/report');
-    expect(jsonDecode(sent.body), {'reason': 'спам'});
-    final sha = ImageUploader.hex(await ImageUploader.sha256(sent.bodyBytes));
-    expect(sent.headers['X-Sha256'], sha);
-    final key = await ImageUploader.hmacKey(nodePriv, svcPub);
-    expect(sent.headers['X-Sig'], await ImageUploader.sign(key, node, ts, sha));
+    expect(jsonDecode(utf8.decode(sent.bodyBytes)), {'reason': 'спам'});
+    expect(
+      sent.headers.keys.map((name) => name.toLowerCase()),
+      isNot(contains('x-node')),
+    );
   });
 }

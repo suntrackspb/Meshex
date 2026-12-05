@@ -13,6 +13,7 @@ class MirrorCapabilities {
     this.images,
     this.reports,
     this.stickers,
+    this.messageReports = false,
   });
 
   /// Зеркало без ответа (старая версия или нет сохранённых настроек) — ничего не умеет.
@@ -30,19 +31,17 @@ class MirrorCapabilities {
   Uri? get sseBaseUrl {
     final u = sseUrl;
     if (u == null) return null;
-    return Uri(
-      scheme: u.scheme,
-      host: u.host,
-      port: u.hasPort ? u.port : null,
-    );
+    return Uri(scheme: u.scheme, host: u.host, port: u.hasPort ? u.port : null);
   }
 
   final ImagesCapability? images;
   final ReportsCapability? reports;
   final StickersCapability? stickers;
+  final bool messageReports;
 
   Map<String, Object?> toJson() => {
     'name': name,
+    if (messageReports) 'moderation': {'message_reports': true},
     'operator': {'contact': contact},
     if (sseUrl != null) 'sse_url': sseUrl.toString(),
     'images': images == null
@@ -91,12 +90,15 @@ class MirrorCapabilities {
     if (j is! Map) return none;
     String? str(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
     final op = j['operator'];
+    final moderation = j['moderation'];
     return MirrorCapabilities(
       name: str(j['name']),
       contact: op is Map ? str(op['contact']) : null,
       sseUrl: parseSseUrl(j['sse_url']),
       images: ImagesCapability.tryParse(j['images']),
       reports: ReportsCapability.tryParse(j['reports']),
+      messageReports:
+          moderation is Map && moderation['message_reports'] == true,
       stickers: StickersCapability.tryParse(j['stickers']),
     );
   }

@@ -10,6 +10,7 @@ import '../../core/links.dart';
 import '../../data/images/image_uploader.dart';
 import '../../ui/kit/kit.dart';
 import '../../app/link_badge.dart';
+import 'content_report_dialog.dart';
 
 /// Превью картинок из ссылок сообщения (только сервис картинок
 /// подключённого зеркала, см. [imagePreview]). Размер фиксированный — лента не прыгает при загрузке.
@@ -42,13 +43,23 @@ class MessageImages extends ConsumerWidget {
   }
 }
 
-class _Thumb extends StatelessWidget {
+bool _isRemoved(WidgetRef ref, Uri url) =>
+    ref
+        .watch(removedImagesProvider)
+        .value
+        ?.contains('${url.host}${url.path}') ??
+    false;
+
+bool _isGone(Object error) =>
+    error is NetworkImageLoadException && error.statusCode == 410;
+
+class _Thumb extends ConsumerWidget {
   const _Thumb(this.url);
 
   final Uri url;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     Widget box(Widget child) => Container(
       width: MessageImages._w,
@@ -57,39 +68,45 @@ class _Thumb extends StatelessWidget {
       alignment: Alignment.center,
       child: child,
     );
+    Widget unavailable(bool moderated) => box(
+      Text(
+        moderated
+            ? context.l10n.imageRemovedByModeration
+            : context.l10n.imageUnavailableDeletedOrExpired_82b7c1,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.labelSmall,
+      ),
+    );
+    final removed = _isRemoved(ref, url);
     return ClipRRect(
       borderRadius: BorderRadius.circular(Tokens.radiusM),
-      child: GestureDetector(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            fullscreenDialog: true,
-            builder: (_) => _FullImage(url),
-          ),
-        ),
-        child: Image.network(
-          url.toString(),
-          width: MessageImages._w,
-          height: MessageImages._h,
-          fit: BoxFit.cover,
-          // Декодируем в размер превью, а не в полный (до 2048 px).
-          cacheWidth: MessageImages.cacheWidth,
-          loadingBuilder: (_, child, p) => p == null
-              ? child
-              : box(
-                  const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+      child: removed
+          ? unavailable(true)
+          : GestureDetector(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (_) => _FullImage(url),
                 ),
-          errorBuilder: (_, _, _) => box(
-            Text(
-              context.l10n.imageUnavailableDeletedOrExpired_82b7c1,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall,
+              ),
+              child: Image.network(
+                url.toString(),
+                width: MessageImages._w,
+                height: MessageImages._h,
+                fit: BoxFit.cover,
+                // Декодируем в размер превью, а не в полный (до 2048 px).
+                cacheWidth: MessageImages.cacheWidth,
+                loadingBuilder: (_, child, p) => p == null
+                    ? child
+                    : box(
+                        const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                errorBuilder: (_, error, _) => unavailable(_isGone(error)),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -177,39 +194,13 @@ class _FullImageState extends ConsumerState<_FullImage> {
 
   Future<void> _report(ImageUploads images, String id) async {
     final strings = context.l10n;
-    final reason = TextEditingController();
-    final contact = ref.read(mirrorCapabilitiesProvider).value?.contact;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(strings.reportThisImage_07a666),
-        content: TextField(
-          controller: reason,
-          maxLength: 200,
-          decoration: InputDecoration(
-            hintText: strings.whatIsWrongOptional_5f4ae1,
-            helperText: contact == null
-                ? strings.theReportWillBeSentTo_5e4e2b
-                : strings.theReportWillBeSentTo_360707((contact).toString()),
-            helperMaxLines: 2,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(strings.cancel_0ec753),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(strings.report_5405a3),
-          ),
-        ],
-      ),
+    final reason = await askReportReason(
+      context,
+      title: strings.reportThisImage_07a666,
+      contact: ref.read(mirrorCapabilitiesProvider).value?.contact,
     );
-    final text = reason.text.trim();
-    reason.dispose();
-    if (ok != true || !mounted) return;
-    await _run(() => images.report(id, text), strings.reportSent_050a2d);
+    if (reason == null || !mounted) return;
+    await _run(() => images.report(id, reason), strings.reportSent_050a2d);
   }
 
   List<Widget> _actions() {
@@ -266,6 +257,22 @@ class _FullImageState extends ConsumerState<_FullImage> {
 
   @override
   Widget build(BuildContext context) {
+    final removed = _isRemoved(ref, widget.url);
+    if (removed) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+        ),
+        body: Center(
+          child: Text(
+            context.l10n.imageRemovedByModeration,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      );
+    }
     final fade = (1 - _dy / 400).clamp(0.3, 1.0);
     return Scaffold(
       backgroundColor: Colors.black.withValues(alpha: fade),
@@ -296,7 +303,17 @@ class _FullImageState extends ConsumerState<_FullImage> {
             maxScale: 6,
             panEnabled: _zoomed,
             onInteractionEnd: _onZoomEnd,
-            child: Center(child: Image.network(widget.url.toString())),
+            child: Center(
+              child: Image.network(
+                widget.url.toString(),
+                errorBuilder: (context, error, _) => Text(
+                  _isGone(error)
+                      ? context.l10n.imageRemovedByModeration
+                      : context.l10n.imageUnavailableDeletedOrExpired_82b7c1,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
           ),
         ),
       ),

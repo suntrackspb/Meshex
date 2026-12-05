@@ -42,6 +42,7 @@ import '../data/node_filter.dart';
 import '../data/node_layout.dart';
 import '../data/position_sharer.dart';
 import '../data/mirror_ingest.dart';
+import '../data/mirror_removals.dart';
 import '../data/mirror_node_key.dart';
 import '../data/node_db_store.dart';
 import '../data/node_dbs.dart';
@@ -366,7 +367,7 @@ final mirrorRealtimeProvider = ChangeNotifierProvider<MirrorRealtime?>((ref) {
   if (!cfg.active || ws == null || api == null) return null;
 
   // watch: сменилась база ноды — переподключаемся и заполняем её копию.
-  final ingest = MirrorIngest(ref.watch(databaseProvider));
+  final ingest = MirrorIngest(ref.watch(databaseProvider), mirror: api.baseUrl);
   final journal = ref.read(journalProvider);
   // В файл (и отчёт) — без текста ошибки: в нём бывает адрес зеркала.
   void log(String s, [Object? e]) => journal.add(
@@ -379,10 +380,18 @@ final mirrorRealtimeProvider = ChangeNotifierProvider<MirrorRealtime?>((ref) {
     ws,
     (e) async {
       switch (e) {
-        case MirrorInit(:final messages, :final ranks, :final frames):
+        case MirrorInit(
+          :final messages,
+          :final ranks,
+          :final frames,
+          :final removals,
+        ):
           final f = ref.read(avatarFramesProvider.notifier);
           f.state = f.state.copyWith(ranks: ranks, custom: frames);
+          await ingest.db.applyMirrorRemovals(api.baseUrl, removals);
           await ingest.messages(messages);
+        case MirrorContentRemoved(:final removals):
+          await ingest.db.applyMirrorRemovals(api.baseUrl, removals);
         case MirrorChattyRanks(:final ranks):
           final f = ref.read(avatarFramesProvider.notifier);
           f.state = f.state.copyWith(ranks: ranks);
@@ -676,16 +685,16 @@ final feedMessagesProvider = StreamProvider.family<List<Message>, String>((
 final chatJumpProvider = StateProvider.family<int?, String>((ref, id) => null);
 
 /// Поиск по ленте чата [id] (как она видна: с зеркалом или без).
-Future<List<Message>> searchFeed(Ref ref, String id, String query) async {
+Stream<List<Message>> searchFeed(Ref ref, String id, String query) {
   final db = ref.read(databaseProvider);
   final all = switch (ChatTarget.parse(id)) {
-    ChannelTarget(:final key) => await db.feedForSearch(
+    ChannelTarget(:final key) => db.watchFeedForSearch(
       channelKey: key,
       includeMirror: ref.read(mirrorActiveProvider),
     ),
-    DirectTarget(:final num) => await db.feedForSearch(peer: num),
+    DirectTarget(:final num) => db.watchFeedForSearch(peer: num),
   };
-  return ChatSearch.filter(all, query);
+  return all.map((messages) => ChatSearch.filter(messages, query));
 }
 
 /// Открыть найденное: поднять лимит ленты, чтобы сообщение в неё попало,
@@ -714,7 +723,7 @@ class ChatSearchActions {
   ChatSearchActions(this._ref);
   final Ref _ref;
 
-  Future<List<Message>> search(String id, String q) => searchFeed(_ref, id, q);
+  Stream<List<Message>> search(String id, String q) => searchFeed(_ref, id, q);
   Future<void> open(String id, Message m) => jumpToMessage(_ref, id, m);
 }
 

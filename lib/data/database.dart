@@ -67,7 +67,6 @@ abstract final class AppSettingKeys {
   /// нода не загружается, пока её не услышат позже удаления.
   static const forgottenNodes = 'nodes.forgotten';
 
-
   /// Без уведомлений от ноды (как «Mute notifications» в iOS).
   static String nodeMuted(int num) => 'node.mute.$num';
 
@@ -773,7 +772,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Сообщения ленты для поиска, свежие первыми, без реакций. Отбор по
   /// тексту — в Dart: LIKE в SQLite не знает регистра кириллицы.
-  Future<List<Message>> feedForSearch({
+  Stream<List<Message>> watchFeedForSearch({
     String? channelKey,
     int? peer,
     bool includeMirror = false,
@@ -784,7 +783,7 @@ class AppDatabase extends _$AppDatabase {
         peer: peer,
         limit: limit,
         excludeReactions: true,
-      ).get();
+      ).watch();
     }
     return (select(messages)
           ..where(
@@ -794,7 +793,7 @@ class AppDatabase extends _$AppDatabase {
           )
           ..orderBy([(m) => OrderingTerm.desc(m.rxTime)])
           ..limit(limit))
-        .get();
+        .watch();
   }
 
   /// Сколько сообщений ленты не старше [since] — до какого лимита

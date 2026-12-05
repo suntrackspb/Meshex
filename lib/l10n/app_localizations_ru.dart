@@ -2224,6 +2224,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get report_5405a3 => 'Пожаловаться';
 
   @override
+  String get reportMessageAction => 'Пожаловаться на сообщение';
+
+  @override
+  String get reportMessageTitle => 'Пожаловаться на это сообщение?';
+
+  @override
+  String get contentReportFailed =>
+      'Не удалось отправить жалобу. Попробуйте ещё раз.';
+
+  @override
+  String get imageRemovedByModeration => 'Изображение удалено модерацией';
+
+  @override
   String get reportThisImage_07a666 => 'Пожаловаться на картинку?';
 
   @override

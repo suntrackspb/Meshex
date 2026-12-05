@@ -41,6 +41,7 @@ import 'sticker_message.dart';
 import '../../app/sticker_providers.dart';
 import 'message_preview.dart';
 import 'chat_search_delegate.dart';
+import 'content_report_dialog.dart';
 import 'emoji_sheet.dart';
 import 'emoji_button.dart';
 import 'link_text.dart';
@@ -200,7 +201,7 @@ class _ChatFeedState extends ConsumerState<ChatFeed> {
       if (page.isEmpty) {
         _mirrorDone = true;
       } else {
-        await MirrorIngest(db).messages(page);
+        await MirrorIngest(db, mirror: api.baseUrl).messages(page);
         ref.read(limit.notifier).state = current + feedPageSize;
       }
     } catch (e) {
@@ -971,6 +972,11 @@ class _MessageListState extends ConsumerState<_MessageList> {
           AckState.notSent,
         ].contains(m.ackState);
     final canSend = canWrite && ref.read(canSendProvider);
+    final capabilities = ref.read(mirrorCapabilitiesProvider).value;
+    final reportApi = capabilities?.messageReports == true && m.heardOnMirror
+        ? ref.read(mirrorApiProvider)
+        : null;
+    final reportId = m.mirrorId;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1044,6 +1050,27 @@ class _MessageListState extends ConsumerState<_MessageList> {
                   toasts.success(context.l10n.copied_892254);
                 },
               ),
+              if (reportApi != null && reportId != null)
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: Text(context.l10n.reportMessageAction),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final strings = context.l10n;
+                    final reason = await askReportReason(
+                      context,
+                      title: strings.reportMessageTitle,
+                      contact: capabilities?.contact,
+                    );
+                    if (reason == null) return;
+                    try {
+                      await reportApi.reportMessage(reportId, reason);
+                      toasts.show(strings.reportSent_050a2d);
+                    } catch (_) {
+                      toasts.error(strings.contentReportFailed);
+                    }
+                  },
+                ),
               const Divider(height: 1),
               for (final (label, value) in messageIds(m))
                 ListTile(

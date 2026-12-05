@@ -4244,6 +4244,30 @@ abstract class AppLocalizations {
   /// **'Пожаловаться'**
   String get report_5405a3;
 
+  /// No description provided for @reportMessageAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пожаловаться на сообщение'**
+  String get reportMessageAction;
+
+  /// No description provided for @reportMessageTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пожаловаться на это сообщение?'**
+  String get reportMessageTitle;
+
+  /// No description provided for @contentReportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось отправить жалобу. Попробуйте ещё раз.'**
+  String get contentReportFailed;
+
+  /// No description provided for @imageRemovedByModeration.
+  ///
+  /// In ru, this message translates to:
+  /// **'Изображение удалено модерацией'**
+  String get imageRemovedByModeration;
+
   /// UI text; source retained for immutable configuration metadata.
   ///
   /// In ru, this message translates to:

@@ -8,6 +8,7 @@ import 'package:drift/drift.dart';
 import '../core/proto/mesh.dart';
 import '../data/database.dart';
 import '../data/images/image_uploader.dart';
+import '../data/mirror_removals.dart';
 import '../mirror/mirror_capabilities.dart';
 import 'providers.dart';
 
@@ -20,6 +21,10 @@ final imagesCapabilityProvider = Provider<ImagesCapability?>(
 /// Хосты, с которых показываем превью; пусто — превью нет.
 final imagePreviewHostsProvider = Provider<Set<String>>(
   (ref) => ref.watch(imagesCapabilityProvider)?.previewHosts ?? const {},
+);
+
+final removedImagesProvider = StreamProvider<Set<String>>(
+  (ref) => ref.watch(databaseProvider).watchRemovedImages(),
 );
 
 final imageUploaderProvider = Provider<ImageUploader?>((ref) {
@@ -124,8 +129,5 @@ class ImageUploads {
     ]);
   }
 
-  Future<void> report(String id, String reason) async {
-    final (node, key) = await _me();
-    await _up.report(id, reason, node: node, nodePrivateKey: key);
-  }
+  Future<void> report(String id, String reason) => _up.report(id, reason);
 }

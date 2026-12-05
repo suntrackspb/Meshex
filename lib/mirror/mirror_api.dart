@@ -88,6 +88,23 @@ class MirrorApi {
     }),
   );
 
+  Future<void> reportMessage(int id, String reason) async {
+    final url = activeBaseUrl.replace(path: '/api/chat/messages/$id/report');
+    final response = await _client
+        .post(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: utf8.encode(jsonEncode({'reason': reason})),
+        )
+        .timeout(timeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw MirrorApiException(
+        'HTTP ${response.statusCode}',
+        status: response.statusCode,
+      );
+    }
+  }
+
   /// Лёгкий запрос ради ответа о версии: сервер отказал по WebSocket
   /// (4426) — текст плашки берём из HTTP-ответа 426 (его ловит
   /// VersionedClient).

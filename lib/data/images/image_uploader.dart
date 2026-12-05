@@ -121,23 +121,12 @@ class ImageUploader {
     }
   }
 
-  /// Жалоба подписана нодой, как загрузка (без ноды сервис жалобу не примет).
-  /// Повторная жалоба той же ноды на ту же картинку — тоже успех.
-  Future<void> report(
-    String id,
-    String reason, {
-    required String node,
-    required List<int> nodePrivateKey,
-    DateTime? now,
-  }) async {
+  Future<void> report(String id, String reason) async {
     final body = utf8.encode(jsonEncode({'reason': reason}));
     final res = await _client
         .post(
           baseUrl.resolve('api/v1/$id/report'),
-          headers: {
-            ...await _signed(body, node, nodePrivateKey, now),
-            'Content-Type': 'application/json',
-          },
+          headers: {'Content-Type': 'application/json'},
           body: body,
         )
         .timeout(timeout, onTimeout: _timedOut);

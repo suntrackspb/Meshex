@@ -292,6 +292,57 @@ class MirrorNode {
   }
 }
 
+sealed class MirrorRemoval {
+  const MirrorRemoval();
+
+  static List<MirrorRemoval> parseList(Object? raw) => [
+    if (raw is List)
+      for (final item in raw) ?_parse(item),
+  ];
+
+  static MirrorRemoval? _parse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['message_id'];
+    if (raw['kind'] == 'message' && id is int && id > 0) {
+      final from = raw['from_id'] is String
+          ? nodeNumFromId(raw['from_id'] as String)
+          : null;
+      final packet = raw['packet_id'];
+      if (from != null &&
+          (packet == null || packet is int && _packetNumber(packet))) {
+        return MirrorMessageRemoval(id, from, packet as int?);
+      }
+    }
+    final host = raw['host'];
+    final image = raw['image_id'];
+    if (raw['kind'] == 'image' &&
+        host is String &&
+        RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9.:-]*$').hasMatch(host) &&
+        image is String &&
+        RegExp(r'^[a-zA-Z0-9]{7}$').hasMatch(image)) {
+      return MirrorImageRemoval(host.toLowerCase(), image);
+    }
+    return null;
+  }
+}
+
+class MirrorMessageRemoval extends MirrorRemoval {
+  const MirrorMessageRemoval(this.id, this.from, this.packetId);
+
+  final int id;
+  final int from;
+  final int? packetId;
+}
+
+class MirrorImageRemoval extends MirrorRemoval {
+  const MirrorImageRemoval(this.host, this.id);
+
+  final String host;
+  final String id;
+
+  String get key => '$host/$id';
+}
+
 /// Кадры WebSocket `/ws`.
 sealed class MirrorEvent {
   const MirrorEvent();
@@ -299,12 +350,16 @@ sealed class MirrorEvent {
   static MirrorEvent parse(Map<String, dynamic> j) => switch (j['type']) {
     'init' => MirrorInit(
       _messages(j['messages']),
+      removals: MirrorRemoval.parseList(j['removals']),
       ranks: j.containsKey('chatty_ranks')
           ? parseChattyRanks(j['chatty_ranks'])
           : null,
       frames: j.containsKey('avatar_frames')
           ? parseCustomFrames(j['avatar_frames'])
           : null,
+    ),
+    'content_removed' => MirrorContentRemoved(
+      MirrorRemoval.parseList(j['removals']),
     ),
     'chatty_ranks' => MirrorChattyRanks(parseChattyRanks(j['ranks'])),
     'avatar_frames' => MirrorAvatarFrames(parseCustomFrames(j['frames'])),
@@ -327,12 +382,23 @@ sealed class MirrorEvent {
 }
 
 class MirrorInit extends MirrorEvent {
-  MirrorInit(this.messages, {this.ranks, this.frames});
+  MirrorInit(
+    this.messages, {
+    this.ranks,
+    this.frames,
+    this.removals = const [],
+  });
+  final List<MirrorRemoval> removals;
   final List<MirrorMessage> messages;
 
   /// Старое зеркало полей не шлёт — null.
   final Map<int, ChattyRank>? ranks;
   final Map<int, CustomFrame>? frames;
+}
+
+class MirrorContentRemoved extends MirrorEvent {
+  const MirrorContentRemoved(this.removals);
+  final List<MirrorRemoval> removals;
 }
 
 /// Топ-3 болтливых изменился.

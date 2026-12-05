@@ -6,6 +6,7 @@ import 'package:meshex/core/proto/channel_names.dart';
 import 'package:meshex/core/proto/mesh.dart';
 import 'package:meshex/data/database.dart';
 import 'package:meshex/data/mirror_ingest.dart';
+import 'package:meshex/data/mirror_removals.dart';
 import 'package:meshex/data/packet_router.dart';
 import 'package:meshex/mirror/mirror_config.dart';
 import 'package:meshex/mirror/mirror_models.dart';
@@ -180,6 +181,61 @@ void main() {
         MirrorRelay(nodeId: '!1'),
         MirrorRelay(nodeId: '!2'),
       ],
+    );
+
+    test(
+      'модерация удаляет копию зеркала и сохраняет сообщение из эфира',
+      () async {
+        final url = Uri.parse('https://mirror.example');
+        final mirror = MirrorIngest(db, mirror: url);
+        await radio.handle(text(2, 'hi'));
+        await mirror.messages([mm(41, 1), mm(42, 2)]);
+        final initial =
+            MirrorEvent.parse({
+                  'type': 'init',
+                  'removals': [
+                    {
+                      'kind': 'message',
+                      'message_id': 41,
+                      'from_id': '!0000abcd',
+                      'packet_id': 1,
+                    },
+                    {
+                      'kind': 'message',
+                      'message_id': 42,
+                      'from_id': '!0000abcd',
+                      'packet_id': 2,
+                    },
+                    {
+                      'kind': 'image',
+                      'host': 'images.example',
+                      'image_id': 'Ab3dE5f',
+                    },
+                  ],
+                })
+                as MirrorInit;
+        final search = db.watchFeedForSearch(
+          channelKey: channelKey('LongFast'),
+          includeMirror: true,
+        );
+        expect((await search.first).length, 2);
+        await db.applyMirrorRemovals(url, initial.removals);
+        await db.applyMirrorRemovals(url, initial.removals);
+        // A stale page may have been requested before the moderation event.
+        await MirrorIngest(db, mirror: url).messages([mm(41, 1), mm(42, 2)]);
+        final remaining = (await db.select(db.messages).get()).single;
+        expect(remaining.packetId, 2);
+        expect(remaining.body, 'hi');
+        expect(remaining.heardOnRadio, isTrue);
+        expect(remaining.heardOnMirror, isFalse);
+        expect(remaining.mirrorId, isNull);
+        expect(remaining.rxSnr, 6.5);
+        expect((await search.first).map((message) => message.packetId), [2]);
+        expect(await db.watchRemovedImages().first, {'images.example/Ab3dE5f'});
+        // The radio can deliver the first packet independently later.
+        await radio.handle(text(1, 'hi'));
+        expect((await db.select(db.messages).get()).length, 2);
+      },
     );
 
     test('эфир, затем зеркало — одна запись, данные эфира сохранены', () async {

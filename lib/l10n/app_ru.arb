@@ -3383,6 +3383,10 @@
     "description": "UI text; source retained for immutable configuration metadata.",
     "x-source": "Пожаловаться"
   },
+  "reportMessageAction": "Пожаловаться на сообщение",
+  "reportMessageTitle": "Пожаловаться на это сообщение?",
+  "contentReportFailed": "Не удалось отправить жалобу. Попробуйте ещё раз.",
+  "imageRemovedByModeration": "Изображение удалено модерацией",
   "reportThisImage_07a666": "Пожаловаться на картинку?",
   "@reportThisImage_07a666": {
     "description": "UI text; source retained for immutable configuration metadata.",

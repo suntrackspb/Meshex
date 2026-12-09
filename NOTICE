@@ -1,0 +1,25 @@
+Meshex
+Copyright (C) 2026 Denis Uvarov (suntrackspb) <https://meshex.ru>
+
+1. Source Code License
+The source code of Meshex is licensed under the GNU General Public License,
+version 3 (GPL-3.0). See the LICENSE file for the full text.
+
+2. Trademark and Branding Policy (GPL-3.0 Section 7e)
+In accordance with Section 7(e) of the GNU General Public License v3.0,
+this license does not grant permission to use the trade names, trademarks,
+service marks, or product names of the Licensor.
+
+Specifically, the name "Meshex", the official application icons and logos,
+the domain "meshex.ru", and the application identifier "ru.meshex.app" are
+reserved exclusively for official releases distributed by the author.
+
+Any third-party builds, forks, or derivative works distributed publicly
+(including via Google Play, Apple App Store, RuStore, F-Droid, or other
+distribution platforms) MUST:
+  a) Use a distinct application name, icon, and bundle/package identifier
+     that do not imply endorsement by or affiliation with the official Meshex project;
+  b) Retain all original copyright and license notices in accordance with
+     GPL-3.0 Sections 4, 5, and 7(b);
+  c) Prominently state that the software has been modified and provide
+     access to the Corresponding Source Code as required by GPL-3.0 Section 6.

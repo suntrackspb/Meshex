@@ -112,10 +112,10 @@ void main() {
     expect(await db.watchDirectUnread(me, null).first, 0);
 
     expect(await db.watchDirectMessages(me).first, isEmpty);
-    expect(await db.feedForSearch(peer: me), isEmpty);
+    expect(await db.watchFeedForSearch(peer: me).first, isEmpty);
     expect(await db.feedCountSince(time, peer: me), 0);
     expect(await db.deleteDirectChat(me), 0);
-    final results = await db.feedForSearch(peer: recipient);
+    final results = await db.watchFeedForSearch(peer: recipient).first;
     expect(results.map((m) => m.packetId), [4, 2, 1]);
     expect(results[1].isOutgoing, isTrue);
     expect(await db.feedCountSince(time, peer: recipient), 3);

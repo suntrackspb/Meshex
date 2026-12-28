@@ -31,12 +31,13 @@ void main() {
     await add(3, 2, radio: false);
     await add(4, 3);
 
-    final radioOnly = await db.feedForSearch(channelKey: 'mediumfast');
+    final radioOnly = await db
+        .watchFeedForSearch(channelKey: 'mediumfast')
+        .first;
     expect(radioOnly.map((m) => m.packetId), [4, 1]);
-    final withMirror = await db.feedForSearch(
-      channelKey: 'mediumfast',
-      includeMirror: true,
-    );
+    final withMirror = await db
+        .watchFeedForSearch(channelKey: 'mediumfast', includeMirror: true)
+        .first;
     expect(withMirror.map((m) => m.packetId), [4, 3, 1]);
 
     expect(

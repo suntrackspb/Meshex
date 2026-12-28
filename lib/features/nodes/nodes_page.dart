@@ -8,6 +8,7 @@ import '../../core/proto/mesh.dart';
 import '../../data/database.dart';
 import '../../data/node_position.dart';
 import '../../data/node_row_info.dart';
+import '../../ui/android_input_focus.dart';
 import '../../ui/kit/kit.dart';
 import 'contact_import_ui.dart';
 import 'node_detail_page.dart';
@@ -30,6 +31,8 @@ class NodesPage extends ConsumerStatefulWidget {
 }
 
 class _NodesPageState extends ConsumerState<NodesPage> {
+  final _searchFocus = AndroidInputFocus();
+
   // Поиск общий с картой: сброс там должен очистить и это поле.
   late final _search = TextEditingController(
     text: ref.read(nodeFilterProvider).query,
@@ -37,6 +40,7 @@ class _NodesPageState extends ConsumerState<NodesPage> {
 
   @override
   void dispose() {
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -101,6 +105,7 @@ class _NodesPageState extends ConsumerState<NodesPage> {
             ),
             child: TextField(
               controller: _search,
+              focusNode: _searchFocus,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
                 hintText: context.l10n.nameOrId_ffe28b,

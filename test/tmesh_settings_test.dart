@@ -79,10 +79,7 @@ void main() {
         );
       };
       expect(await client.probe(), false);
-      final request = transport.sent
-          .where((message) => message.hasPacket())
-          .single
-          .packet;
+      final request = transport.sent.where(_isRequest).single.packet;
       expect(request.id, isNonZero);
       expect(request.to, _nodeNum);
       expect(request.hopLimit, 0);
@@ -238,7 +235,7 @@ void main() {
           overrides: [radioProvider.overrideWith((_) => radio)],
         );
         expect(await container.read(tmeshProbeProvider.future), isNull);
-        expect(transport.sent.where((msg) => msg.hasPacket()), isEmpty);
+        expect(transport.sent.where(_isRequest), isEmpty);
         // ProviderContainer owns the overridden radio.
         await radio.disconnect();
       },
@@ -282,14 +279,14 @@ void main() {
     await pumpEventQueue();
     expect(radio.state, RadioState.ready);
     expect(await container.read(tmeshProbeProvider.future), isNull);
-    expect(second.sent.where((msg) => msg.hasPacket()), isEmpty);
+    expect(second.sent.where(_isRequest), isEmpty);
 
     second.reply(
       FromRadio(metadata: DeviceMetadata(firmwareVersion: _tmeshVersion)),
     );
     await pumpEventQueue();
     expect(await container.read(tmeshProbeProvider.future), isNotNull);
-    expect(second.sent.where((msg) => msg.hasPacket()), hasLength(1));
+    expect(second.sent.where(_isRequest), hasLength(1));
     await radio.disconnect();
   });
 
@@ -433,6 +430,11 @@ Node _node(int num, String name) => Node(
   onRadio: true,
   onMirror: false,
 );
+
+// При подключении перед запросами TMesh отправляется set_time_only.
+bool _isRequest(ToRadio message) =>
+    message.hasPacket() &&
+    !AdminMessage.fromBuffer(message.packet.decoded.payload).hasSetTimeOnly();
 
 void _handshake(FakeTransport transport, String? firmwareVersion) {
   transport.onSend = (message) {

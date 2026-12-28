@@ -31,8 +31,15 @@ class NodeActions extends ChangeNotifier {
 
   static const mapReportCooldown = Duration(minutes: 5);
 
-  bool blocked(int num, NodeAction action) =>
-      _blocked.containsKey((num, action)) || _pending.contains((num, action));
+  Timer? _traceTimer;
+  int _traceSeconds = 0;
+  int get traceSeconds => _traceSeconds;
+
+  bool blocked(int num, NodeAction action) {
+    if (action == NodeAction.traceroute) return _traceSeconds > 0;
+    return _blocked.containsKey((num, action)) ||
+        _pending.contains((num, action));
+  }
 
   Future<T> _guard<T>(
     int num,
@@ -46,7 +53,6 @@ class NodeActions extends ChangeNotifier {
     _pending.add(key);
     _blocked[key] = Timer(
       switch (action) {
-        NodeAction.traceroute => const Duration(seconds: 30),
         NodeAction.mapReport => mapReportCooldown,
         _ => const Duration(seconds: 3),
       },
@@ -67,6 +73,7 @@ class NodeActions extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _traceTimer?.cancel();
     for (final timer in _blocked.values) {
       timer.cancel();
     }
@@ -241,8 +248,40 @@ class NodeActions extends ChangeNotifier {
   /// Трассировка: ответ придёт TRACEROUTE_APP с request_id = id запроса
   /// (PacketRouter заполнит запись). Запись в журнале создаётся сразу —
   /// без ответа она остаётся «нет ответа». Возвращает id запроса.
-  Future<(int, DeliveryResult)> traceroute(int num) =>
-      _guard(num, NodeAction.traceroute, () => _traceroute(num));
+  Future<(int, DeliveryResult)> traceroute(int num) async {
+    // Лимит общий для радиомодуля. ACK может идти до пяти минут и
+    // не должен ни продлевать паузу, ни снимать её у следующего запроса.
+    if (_traceSeconds > 0) {
+      throw StateError('Подождите перед повторной командой');
+    }
+    const seconds = 30;
+    _traceSeconds = seconds;
+    final timer = _traceTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      _traceSeconds = (seconds - t.tick).clamp(0, seconds);
+      if (_traceSeconds == 0) t.cancel();
+      notifyListeners();
+    });
+    notifyListeners();
+    void release() {
+      if (!timer.isActive) return;
+      timer.cancel();
+      _traceSeconds = 0;
+      notifyListeners();
+    }
+
+    try {
+      final result = await _traceroute(num);
+      if (result.$2.status == DeliveryStatus.rejected ||
+          (result.$2.status == DeliveryStatus.disconnected &&
+              !result.$2.accepted)) {
+        release();
+      }
+      return result;
+    } catch (_) {
+      release();
+      rethrow;
+    }
+  }
 
   Future<(int, DeliveryResult)> _traceroute(int num) async {
     _me();

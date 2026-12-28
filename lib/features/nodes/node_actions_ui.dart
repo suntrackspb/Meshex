@@ -45,7 +45,9 @@ Future<void> runNodeAction(
 /// Кнопка действия карточки: иконка с подписью; кнопки ряда делят ширину
 /// поровну.
 class _Action extends StatelessWidget {
-  const _Action(this.icon, this.label, this.onTap);
+  const _Action(this.icon, this.label, this.onTap, {this.seconds = 0});
+
+  final int seconds;
 
   final IconData icon;
   final String label;
@@ -62,12 +64,31 @@ class _Action extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(
-            icon,
-            color: onTap == null
-                ? Theme.of(context).disabledColor
-                : Theme.of(context).colorScheme.primary,
-          ),
+          if (seconds > 0)
+            SizedBox.square(
+              dimension: 24,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  const Positioned.fill(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  FittedBox(
+                    child: Text(
+                      '$seconds',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Icon(
+              icon,
+              color: onTap == null
+                  ? Theme.of(context).disabledColor
+                  : Theme.of(context).colorScheme.primary,
+            ),
           const SizedBox(height: Tokens.s4),
           Text(
             label,
@@ -149,6 +170,7 @@ class NodeActionsCard extends ConsumerWidget {
                     () => a.traceroute(n.num),
                     context.l10n.tracerouteSentWaitingForAResponse_9a18a6,
                   ),
+            seconds: a.traceSeconds,
           ),
           _Action(
             Icons.badge_outlined,

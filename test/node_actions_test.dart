@@ -148,7 +148,42 @@ void main() {
     });
   });
 
-  test('failed commands retain the 3 and 30 second cooldowns', () {
+  test('трассировка блокирует все цели на 30 секунд независимо от ACK', () {
+    fakeAsync((clock) {
+      final requests = <Completer<DeliveryResult>>[];
+      final a = NodeActions(
+        db,
+        (_) {
+          final response = Completer<DeliveryResult>();
+          requests.add(response);
+          return response.future;
+        },
+        () => 0xAA,
+        () => nextId++,
+      );
+      a.traceroute(0x42);
+      expect(a.traceSeconds, 30);
+      expect(a.traceroute(0x43), throwsStateError);
+      clock.elapse(const Duration(seconds: 29));
+      expect(requests, hasLength(1));
+      expect(a.traceSeconds, 1);
+      expect(a.blocked(0x43, NodeAction.traceroute), isTrue);
+      clock.elapse(const Duration(seconds: 1));
+      expect(a.blocked(0x42, NodeAction.traceroute), isFalse);
+      a.traceroute(0x43);
+      clock.flushMicrotasks();
+      expect(requests, hasLength(2));
+      requests.first.complete(const DeliveryResult(DeliveryStatus.rejected));
+      clock.flushMicrotasks();
+      expect(a.traceSeconds, 30);
+      requests.last.complete(const DeliveryResult(DeliveryStatus.acked));
+      clock.elapse(const Duration(seconds: 30));
+      expect(a.traceSeconds, 0);
+      a.dispose();
+    });
+  });
+
+  test('failed trace without a connection releases only its own lock', () {
     fakeAsync((clock) {
       final a = NodeActions(
         db,
@@ -163,10 +198,6 @@ void main() {
       expect(a.blocked(0x42, NodeAction.favorite), isTrue);
       clock.elapse(const Duration(seconds: 1));
       expect(a.blocked(0x42, NodeAction.favorite), isFalse);
-      expect(a.blocked(0x42, NodeAction.traceroute), isTrue);
-      clock.elapse(const Duration(seconds: 26));
-      expect(a.blocked(0x42, NodeAction.traceroute), isTrue);
-      clock.elapse(const Duration(seconds: 1));
       expect(a.blocked(0x42, NodeAction.traceroute), isFalse);
       a.dispose();
     });

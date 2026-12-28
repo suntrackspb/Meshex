@@ -32,6 +32,7 @@ import '../../data/reaction_groups.dart';
 import '../../data/recent_reactions.dart';
 import '../../mirror/mirror_config.dart';
 import '../../mirror/mirror_models.dart';
+import '../../ui/android_input_focus.dart';
 import '../../ui/kit/kit.dart';
 import '../nodes/open_node.dart';
 import '../../data/read_marker.dart';
@@ -1757,7 +1758,7 @@ class _Composer extends ConsumerStatefulWidget {
 
 class _ComposerState extends ConsumerState<_Composer> {
   final _text = TextEditingController();
-  final _focus = FocusNode();
+  final _focus = AndroidInputFocus();
   final _emojiMenu = MenuController();
   String? _dismissedMentionPrefix;
   int _mentionIndex = 0;

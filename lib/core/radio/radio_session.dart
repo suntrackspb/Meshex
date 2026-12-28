@@ -192,6 +192,33 @@ class RadioSession extends ChangeNotifier {
     return queue.enqueue(p, beforeWrite: beforeWrite);
   }
 
+  // До выгрузки накопленных пакетов, чтобы нода ставила им верное время.
+  // Не ждём ACK и не задерживаем загрузку конфигурации.
+  Future<void> _syncTime(int me) async {
+    final command = AdminMessage(
+      setTimeOnly: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
+    try {
+      await send(
+        ToRadio(
+          packet: MeshPacket(
+            id: queue.nextId(),
+            to: me,
+            wantAck: true,
+            priority: MeshPacket_Priority.RELIABLE,
+            decoded: Data(
+              portnum: PortNum.ADMIN_APP,
+              payload: command.writeToBuffer(),
+            ),
+          ),
+        ),
+      );
+      _app('На ноду отправлено текущее время');
+    } catch (e) {
+      _app('Не удалось отправить время на ноду: $e');
+    }
+  }
+
   Future<void> _sendHeartbeat() async {
     final t = _t;
     final sent = _rxSeq;
@@ -225,8 +252,13 @@ class RadioSession extends ChangeNotifier {
     lastRx = DateTime.now();
     _rxSeq++;
     if (f.hasMyInfo()) {
+      final me = f.myInfo.myNodeNum;
+      final first = (myNodeNum ?? 0) == 0 || myNodeNum == broadcastNum;
       myInfo = f.myInfo;
-      myNodeNum = f.myInfo.myNodeNum;
+      myNodeNum = me;
+      if (first && me != 0 && me != broadcastNum) {
+        unawaited(_syncTime(me));
+      }
     }
     var identityChanged = false;
     if (f.hasMetadata()) {

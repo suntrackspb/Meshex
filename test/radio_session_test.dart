@@ -7,6 +7,54 @@ import 'package:meshex/core/radio/send_queue.dart';
 import 'support/fake_transport.dart';
 
 void main() {
+  test(
+    'время отправляется своей ноде один раз при каждом подключении',
+    () async {
+      final s = RadioSession(Journal());
+      for (final me in [42, 0xf0123456]) {
+        final t = FakeTransport();
+        await s.connect(RadioTarget('fake', (_) => t));
+        final start = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        for (final id in [0, broadcastNum, me, me]) {
+          t.reply(FromRadio(myInfo: MyNodeInfo(myNodeNum: id)));
+        }
+        await pumpEventQueue();
+        expect(s.state, RadioState.configuring);
+        final packet = t.sent.where((m) => m.hasPacket()).single.packet;
+        expect(packet.to, me);
+        expect(packet.id, isNonZero);
+        expect(packet.decoded.portnum, PortNum.ADMIN_APP);
+        expect(
+          AdminMessage.fromBuffer(packet.decoded.payload).setTimeOnly,
+          inInclusiveRange(
+            start,
+            DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          ),
+        );
+        await s.disconnect();
+      }
+    },
+  );
+
+  test('ошибка установки времени не прерывает загрузку конфигурации', () async {
+    final t = FakeTransport();
+    t.onSend = (m) {
+      if (m.hasPacket()) throw StateError('write failed');
+      if (m.wantConfigId == RadioSession.configNonce) {
+        t.reply(FromRadio(myInfo: MyNodeInfo(myNodeNum: 42)));
+      }
+      if (m.hasWantConfigId()) {
+        t.reply(FromRadio(configCompleteId: m.wantConfigId));
+      }
+    };
+    final s = RadioSession(Journal());
+    await s.connect(RadioTarget('fake', (_) => t));
+    await pumpEventQueue();
+    expect(t.sent.where((m) => m.hasPacket()), hasLength(1));
+    expect(s.state, RadioState.ready);
+    await s.disconnect();
+  });
+
   test('двухфазный want_config: конфиг → база нод → ready', () async {
     final t = FakeTransport();
     t.onSend = (m) {

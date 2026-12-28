@@ -188,6 +188,35 @@ void main() {
     },
   );
 
+  for (final seconds in [5, 10]) {
+    testWidgets('multipart text waits $seconds seconds between packets', (
+      tester,
+    ) async {
+      if (seconds != 5) {
+        await tester.runAsync(
+          () =>
+              db.setSetting(AppSettingKeys.messagePartDelaySeconds, '$seconds'),
+        );
+      }
+      await tester.pumpWidget(app());
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), 'long message ' * 20);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.send));
+      await tester.pump();
+      expect(find.text('1/2'), findsOneWidget);
+      const tick = Duration(milliseconds: 1);
+      await tester.pump(Duration(seconds: seconds) - tick);
+      expect(find.text('1/2'), findsOneWidget);
+      await tester.pump(tick);
+      expect(find.text('1/2'), findsNothing);
+      await settle(tester);
+      expect(sent, hasLength(2));
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+    });
+  }
+
   testWidgets('multipart text locks the picker until the sequence ends', (
     tester,
   ) async {
@@ -209,7 +238,9 @@ void main() {
       isTrue,
     );
     await tester.pumpWidget(const SizedBox());
-    await tester.pump(MessageSplit.delay);
+    await tester.pump(
+      const Duration(seconds: MessageSplit.defaultDelaySeconds),
+    );
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );

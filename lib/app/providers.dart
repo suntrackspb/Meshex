@@ -34,6 +34,7 @@ import '../data/db_location.dart';
 import '../data/node_row_info.dart';
 import '../data/map_style.dart';
 import '../data/message_sender.dart';
+import '../data/message_split.dart';
 import '../data/jammer_zones.dart';
 import '../data/map_points.dart';
 import '../data/node_position.dart';
@@ -1303,6 +1304,13 @@ final radioStatsProvider = Provider<RadioStats?>((ref) {
   final channels = ref.watch(channelsProvider).value ?? const <MeshChannel>[];
   return RadioStats.of(nodes, channels, me: me);
 });
+
+final messagePartDelayProvider = StreamProvider<int>(
+  (ref) => _setting(
+    ref,
+    AppSettingKeys.messagePartDelaySeconds,
+  ).map(MessageSplit.parseDelaySeconds),
+);
 
 final mentionFormatProvider = StreamProvider<String>(
   (ref) =>

@@ -1815,7 +1815,7 @@ class _ComposerState extends ConsumerState<_Composer> {
   (int, int)? _progress;
   bool _pickingSticker = false;
 
-  Future<void> _submit() async {
+  Future<void> _submit(int delaySeconds) async {
     final strings = context.l10n;
     final zip = _zip;
     if (_progress != null ||
@@ -1830,8 +1830,10 @@ class _ComposerState extends ConsumerState<_Composer> {
     );
     var sent = 0;
     setState(() => _progress = (0, parts.length));
+    // Одна пауза на всю серию, даже если в процессе изменили настройку.
+    final delay = Duration(seconds: delaySeconds);
     for (final part in parts) {
-      if (sent > 0) await Future<void>.delayed(MessageSplit.delay);
+      if (sent > 0) await Future<void>.delayed(delay);
       if (!mounted || !await widget.onSend(part, first: sent == 0)) break;
       sent++;
       if (mounted) setState(() => _progress = (sent, parts.length));
@@ -1910,6 +1912,9 @@ class _ComposerState extends ConsumerState<_Composer> {
     final canSend = ref.watch(canSendProvider);
     final images = ref.watch(imageUploadsProvider);
     final zip = ref.watch(glyphZipLevelProvider).value ?? 0;
+    final delaySeconds =
+        ref.watch(messagePartDelayProvider).value ??
+        MessageSplit.defaultDelaySeconds;
     final bytes = messageBytes(_outgoing(zip));
     final parts = _parts(zip).length;
     final over = parts > MessageSplit.maxParts;
@@ -2093,14 +2098,14 @@ class _ComposerState extends ConsumerState<_Composer> {
                           const SingleActivator(
                             LogicalKeyboardKey.enter,
                           ): candidates.isEmpty
-                              ? _submit
+                              ? () => _submit(delaySeconds)
                               : () => selectMention(
                                   candidates[_mentionIndex % candidates.length],
                                 ),
                           const SingleActivator(
                             LogicalKeyboardKey.numpadEnter,
                           ): candidates.isEmpty
-                              ? _submit
+                              ? () => _submit(delaySeconds)
                               : () => selectMention(
                                   candidates[_mentionIndex % candidates.length],
                                 ),
@@ -2187,7 +2192,7 @@ class _ComposerState extends ConsumerState<_Composer> {
                         tooltip: context.l10n.send_76dcf7,
                         icon: const Icon(Icons.send),
                         onPressed: canSend && !_pickingSticker && _valid(zip)
-                            ? _submit
+                            ? () => _submit(delaySeconds)
                             : null,
                       ),
                   ],

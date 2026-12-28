@@ -6,8 +6,16 @@ abstract final class MessageSplit {
   /// Больше частей не шлём: длинная «простыня» забивает эфир.
   static const maxParts = 5;
 
-  /// Пауза между частями: меньше — части накладываются в эфире.
-  static const delay = Duration(seconds: 4);
+  /// Пауза между частями в секундах. Слишком короткая забивает эфир.
+  static const minDelaySeconds = 5;
+  static const maxDelaySeconds = 10;
+  static const defaultDelaySeconds = minDelaySeconds;
+
+  static int parseDelaySeconds(String? value) =>
+      (int.tryParse(value ?? '') ?? defaultDelaySeconds).clamp(
+        minDelaySeconds,
+        maxDelaySeconds,
+      );
 
   static String prefix(int i, int n) => '[$i/$n] ';
 

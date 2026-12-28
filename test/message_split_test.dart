@@ -3,6 +3,16 @@ import 'package:meshex/data/message_split.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('part delay defaults to five seconds and stays within bounds', () {
+    expect(MessageSplit.parseDelaySeconds(null), 5);
+    expect(MessageSplit.parseDelaySeconds('bad'), 5);
+    expect(MessageSplit.parseDelaySeconds('4'), 5);
+    for (var i = 5; i <= 10; i++) {
+      expect(MessageSplit.parseDelaySeconds('$i'), i);
+    }
+    expect(MessageSplit.parseDelaySeconds('11'), 10);
+  });
+
   test('short text stays one message without prefix', () {
     expect(MessageSplit.split('  привет  '), ['привет']);
     expect(MessageSplit.split('   '), isEmpty);

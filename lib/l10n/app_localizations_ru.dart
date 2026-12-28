@@ -5350,6 +5350,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stickerCheckingLocal => 'Проверяем локальные файлы';
 
   @override
+  String get messagePartDelay => 'Пауза между частями длинного сообщения';
+
+  @override
   String get mentionFormat => 'Формат упоминаний через @';
 
   @override

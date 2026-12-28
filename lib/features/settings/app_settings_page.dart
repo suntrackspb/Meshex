@@ -17,6 +17,7 @@ import '../../core/desktop/desktop_tray.dart';
 import '../../core/geo/geo.dart';
 import '../../data/appearance.dart';
 import '../../data/database.dart';
+import '../../data/message_split.dart';
 import '../../data/screen_orientation.dart';
 import '../../data/notify/message_alerts.dart';
 import '../../data/position_sharer.dart';
@@ -211,6 +212,30 @@ class AppSettingsPage extends ConsumerWidget {
           SectionCard(
             title: context.l10n.chat_8c77e4,
             children: [
+              ListTile(
+                title: Text(context.l10n.messagePartDelay),
+                trailing: DropdownButton<int>(
+                  value:
+                      ref.watch(messagePartDelayProvider).value ??
+                      MessageSplit.defaultDelaySeconds,
+                  items: [
+                    for (
+                      var seconds = MessageSplit.minDelaySeconds;
+                      seconds <= MessageSplit.maxDelaySeconds;
+                      seconds++
+                    )
+                      DropdownMenuItem(
+                        value: seconds,
+                        child: Text(context.l10n.s_b1049d('$seconds')),
+                      ),
+                  ],
+                  onChanged: (seconds) {
+                    if (seconds != null) {
+                      save(AppSettingKeys.messagePartDelaySeconds, '$seconds');
+                    }
+                  },
+                ),
+              ),
               ListTile(
                 title: Text(context.l10n.mentionFormat),
                 subtitle: Text(context.l10n.mentionIdentifiers),

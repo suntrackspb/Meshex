@@ -5347,6 +5347,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stickerCheckingLocal => 'Checking local files';
 
   @override
+  String get messagePartDelay => 'Delay between parts of a long message';
+
+  @override
   String get mentionFormat => 'Mention format for @';
 
   @override

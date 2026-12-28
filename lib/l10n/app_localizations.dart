@@ -9414,6 +9414,12 @@ abstract class AppLocalizations {
   /// **'Проверяем локальные файлы'**
   String get stickerCheckingLocal;
 
+  /// No description provided for @messagePartDelay.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пауза между частями длинного сообщения'**
+  String get messagePartDelay;
+
   /// No description provided for @mentionFormat.
   ///
   /// In ru, this message translates to:

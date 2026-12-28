@@ -1624,6 +1624,7 @@
   "stickerSendingBlocked": "The source is blocked. Choose another verified copy or unblock it in the library.",
   "stickerTrustedCopy": "Another allowed source for the same revision",
   "stickerCheckingLocal": "Checking local files",
+  "messagePartDelay": "Delay between parts of a long message",
   "mentionFormat": "Mention format for @",
   "mentionIdentifiers": "Node long name, short name or node_id in channel messages",
   "applyChanges": "Apply",

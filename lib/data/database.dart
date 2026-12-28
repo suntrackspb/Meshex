@@ -38,6 +38,7 @@ abstract final class AppSettingKeys {
   /// Последний успешный ответ capabilities для нормализованного адреса.
   static String mirrorCapabilities(Uri baseUrl) =>
       'mirror.capabilities.$baseUrl';
+  static const messagePartDelaySeconds = 'chat.messagePartDelaySeconds';
   static const glyphZipLevel = 'chat.glyphZipLevel';
 
   /// Тема: 'system' / 'light' / 'dark' (по умолчанию — как в системе).

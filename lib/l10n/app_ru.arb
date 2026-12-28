@@ -1,4 +1,15 @@
 {
+  "channelNotificationsName": "Сообщения в каналах",
+  "@channelNotificationsName": {
+    "x-source": "Сообщения в каналах"
+  },
+  "channelNotificationsDescription": "Новые сообщения в выбранных каналах.",
+  "@channelNotificationsDescription": {
+    "x-source": "Новые сообщения в выбранных каналах."
+  },
+  "enableChannelMessages": "Включить уведомления о сообщениях канала",
+  "disableChannelMessages": "Отключить уведомления о сообщениях канала",
+  "hideMirrorChannel": "Скрыть канал",
   "mirrorSettingsScope": "Настройки зеркала сохраняются для выбранной ноды. У режима «Без ноды» свои настройки зеркала.",
   "journalAir": "Эфир",
   "@@locale": "ru",

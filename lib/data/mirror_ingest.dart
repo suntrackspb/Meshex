@@ -126,6 +126,7 @@ class MirrorIngest {
                 rxSnr: Value(m.snr),
                 rxRssi: Value(m.rssi),
                 heardOnMirror: const Value(true),
+                fromHistory: Value(!live),
                 mirrorId: Value(m.id),
                 relayCount: Value(relays.length),
                 isBot: Value(m.isBot),

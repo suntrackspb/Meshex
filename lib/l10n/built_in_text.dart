@@ -5,6 +5,9 @@ import 'app_localizations.dart';
 String localizeBuiltInText(AppLocalizations l10n, String source) {
   if (l10n.localeName.startsWith('ru')) return source;
   final exact = switch (source) {
+    "Сообщения в каналах" => l10n.channelNotificationsName,
+    "Новые сообщения в выбранных каналах." =>
+      l10n.channelNotificationsDescription,
     "12-часовой формат" => l10n.hourClock_55c2f5,
     "1Ч" => l10n.h_d3db2b,
     "GPIO зуммер" => l10n.buzzerGpio_fff3f4,

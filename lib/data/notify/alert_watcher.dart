@@ -40,7 +40,7 @@ class AlertWatcher {
   final String Function(String)? replyTitle;
   final String Function(String, String)? reactionBody;
 
-  /// Номер своей ноды; null — не подключались, уведомлять не о чем.
+  /// Номер своей ноды; null — режим зеркала без ноды.
   final int? Function() me;
   final AlertSettings Function() settings;
 
@@ -54,14 +54,19 @@ class AlertWatcher {
 
   StreamSubscription? _sub;
   int _cursor = 0;
+  bool _disposed = false;
 
   /// Начать с текущего конца таблицы: уже сохранённое не уведомляем.
-  Future<void> start() async {
+  /// Снимок делаем до запроса разрешений, пока зеркало загружает историю.
+  Future<void> start({Future<void> Function()? prepare}) async {
     final max = db.messages.id.max();
     final row = await (db.selectOnly(
       db.messages,
     )..addColumns([max])).getSingle();
     _cursor = row.read(max) ?? 0;
+    if (_disposed) return;
+    await prepare?.call();
+    if (_disposed) return;
     _sub = db
         .customSelect(
           'SELECT MAX(id) AS m FROM messages',
@@ -86,8 +91,10 @@ class AlertWatcher {
                 .get();
         if (rows.isEmpty) break;
         for (final m in rows) {
+          if (_disposed) return;
           _cursor = m.id;
           final a = await check(m);
+          if (_disposed) return;
           if (a != null) onAlert(a);
         }
       }
@@ -98,17 +105,29 @@ class AlertWatcher {
 
   /// Решение по одному сообщению (открыто для тестов).
   Future<MessageAlert?> check(Message m) async {
+    if (m.notified == true) return null;
     final me = this.me();
-    if (me == null) return null;
-    if (_now().difference(m.rxTime) > MessageAlerts.maxAge) return null;
+    final history = m.fromHistory == true;
+    if (history) {
+      // Из истории нужны только пропущенные упоминания в каналах.
+      if (me == null ||
+          m.toNum != broadcastNum ||
+          !settings().mention ||
+          m.emoji != 0) {
+        return null;
+      }
+    } else if (_now().difference(m.rxTime) > MessageAlerts.maxAge) {
+      return null;
+    }
 
     final nodes = await (db.select(
       db.nodes,
-    )..where((n) => n.num.isIn([me, m.fromNum]))).get();
-    Node? node(int n) => nodes.where((x) => x.num == n).firstOrNull;
+    )..where((n) => n.num.isIn([?me, m.fromNum]))).get();
+    Node? node(int? n) => nodes.where((x) => x.num == n).firstOrNull;
+    if (_disposed) return null;
     final sender = node(m.fromNum);
 
-    final target = m.replyId == null
+    final target = history || m.replyId == null
         ? null
         : await (db.select(db.messages)
                 ..where((x) => x.packetId.equals(m.replyId!))
@@ -132,14 +151,27 @@ class AlertWatcher {
         targetIsMine: mine,
         senderIgnored: sender?.isIgnored ?? false,
         channelMuted: muted,
+        channelEnabled:
+            !history &&
+            m.toNum == broadcastNum &&
+            await db.channelAlertEnabled(m.channelKey),
         senderMuted:
             await db.getSetting(AppSettingKeys.nodeMuted(m.fromNum)) == 'true',
       ),
     );
-    if (kind == null || !settings().allows(kind)) return null;
+    if (_disposed || kind == null || !settings().allows(kind)) return null;
+
+    if (history) {
+      if (kind != AlertKind.mention) return null;
+      final mark = await db.getSetting(
+        AppSettingKeys.channelRead(m.channelKey),
+      );
+      final read = mark == null ? null : DateTime.tryParse(mark);
+      if (read != null && !m.rxTime.isAfter(read)) return null;
+    }
 
     final chat = direct ? 'dm:${m.fromNum}' : m.channelKey;
-    if (isChatVisible(chat)) return null;
+    if (_disposed || isChatVisible(chat)) return null;
     if (isFiltered?.call(chat, m.body) ?? false) return null;
 
     final name = sender == null
@@ -184,5 +216,8 @@ class AlertWatcher {
         .firstOrNull;
   }
 
-  void dispose() => _sub?.cancel();
+  void dispose() {
+    _disposed = true;
+    _sub?.cancel();
+  }
 }

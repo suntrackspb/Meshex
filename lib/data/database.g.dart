@@ -2699,6 +2699,34 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _fromHistoryMeta = const VerificationMeta(
+    'fromHistory',
+  );
+  @override
+  late final GeneratedColumn<bool> fromHistory = GeneratedColumn<bool>(
+    'from_history',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("from_history" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _notifiedMeta = const VerificationMeta(
+    'notified',
+  );
+  @override
+  late final GeneratedColumn<bool> notified = GeneratedColumn<bool>(
+    'notified',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("notified" IN (0, 1))',
+    ),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2730,6 +2758,8 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     mirrorId,
     relayCount,
     isBot,
+    fromHistory,
+    notified,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2933,6 +2963,21 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
         isBot.isAcceptableOrUnknown(data['is_bot']!, _isBotMeta),
       );
     }
+    if (data.containsKey('from_history')) {
+      context.handle(
+        _fromHistoryMeta,
+        fromHistory.isAcceptableOrUnknown(
+          data['from_history']!,
+          _fromHistoryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notified')) {
+      context.handle(
+        _notifiedMeta,
+        notified.isAcceptableOrUnknown(data['notified']!, _notifiedMeta),
+      );
+    }
     return context;
   }
 
@@ -3064,6 +3109,14 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_bot'],
       )!,
+      fromHistory: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}from_history'],
+      ),
+      notified: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notified'],
+      ),
     );
   }
 
@@ -3091,7 +3144,7 @@ class Message extends DataClass implements Insertable<Message> {
   final String channelKey;
   final String body;
 
-  /// Порт сообщения: 1 — текст, 256 — приватный протокол стикеров Meshex.
+  /// Порт сообщения: 1 — текст, 283 — стикеры Meshex (ранее 256).
   final int portnum;
 
   /// Exact v2 bytes; never UTF-8 decoded or reconstructed from body.
@@ -3100,6 +3153,8 @@ class Message extends DataClass implements Insertable<Message> {
   /// Canonical validated envelope JSON; body remains a display fallback.
   final String? stickerContent;
   final DateTime rxTime;
+
+  /// Запись создана локальной отправкой и может иметь статус доставки.
   final bool isOutgoing;
   final int? replyId;
   final int emoji;
@@ -3128,6 +3183,12 @@ class Message extends DataClass implements Insertable<Message> {
   final int? mirrorId;
   final int relayCount;
   final bool isBot;
+
+  /// История зеркала или импорт из другой базы. null для старых записей.
+  final bool? fromHistory;
+
+  /// ОС приняла уведомление. Не означает, что пользователь прочёл сообщение.
+  final bool? notified;
   const Message({
     required this.id,
     required this.packetId,
@@ -3158,6 +3219,8 @@ class Message extends DataClass implements Insertable<Message> {
     this.mirrorId,
     required this.relayCount,
     required this.isBot,
+    this.fromHistory,
+    this.notified,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3217,6 +3280,12 @@ class Message extends DataClass implements Insertable<Message> {
     }
     map['relay_count'] = Variable<int>(relayCount);
     map['is_bot'] = Variable<bool>(isBot);
+    if (!nullToAbsent || fromHistory != null) {
+      map['from_history'] = Variable<bool>(fromHistory);
+    }
+    if (!nullToAbsent || notified != null) {
+      map['notified'] = Variable<bool>(notified);
+    }
     return map;
   }
 
@@ -3273,6 +3342,12 @@ class Message extends DataClass implements Insertable<Message> {
           : Value(mirrorId),
       relayCount: Value(relayCount),
       isBot: Value(isBot),
+      fromHistory: fromHistory == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromHistory),
+      notified: notified == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notified),
     );
   }
 
@@ -3313,6 +3388,8 @@ class Message extends DataClass implements Insertable<Message> {
       mirrorId: serializer.fromJson<int?>(json['mirrorId']),
       relayCount: serializer.fromJson<int>(json['relayCount']),
       isBot: serializer.fromJson<bool>(json['isBot']),
+      fromHistory: serializer.fromJson<bool?>(json['fromHistory']),
+      notified: serializer.fromJson<bool?>(json['notified']),
     );
   }
   @override
@@ -3350,6 +3427,8 @@ class Message extends DataClass implements Insertable<Message> {
       'mirrorId': serializer.toJson<int?>(mirrorId),
       'relayCount': serializer.toJson<int>(relayCount),
       'isBot': serializer.toJson<bool>(isBot),
+      'fromHistory': serializer.toJson<bool?>(fromHistory),
+      'notified': serializer.toJson<bool?>(notified),
     };
   }
 
@@ -3383,6 +3462,8 @@ class Message extends DataClass implements Insertable<Message> {
     Value<int?> mirrorId = const Value.absent(),
     int? relayCount,
     bool? isBot,
+    Value<bool?> fromHistory = const Value.absent(),
+    Value<bool?> notified = const Value.absent(),
   }) => Message(
     id: id ?? this.id,
     packetId: packetId ?? this.packetId,
@@ -3415,6 +3496,8 @@ class Message extends DataClass implements Insertable<Message> {
     mirrorId: mirrorId.present ? mirrorId.value : this.mirrorId,
     relayCount: relayCount ?? this.relayCount,
     isBot: isBot ?? this.isBot,
+    fromHistory: fromHistory.present ? fromHistory.value : this.fromHistory,
+    notified: notified.present ? notified.value : this.notified,
   );
   Message copyWithCompanion(MessagesCompanion data) {
     return Message(
@@ -3465,6 +3548,10 @@ class Message extends DataClass implements Insertable<Message> {
           ? data.relayCount.value
           : this.relayCount,
       isBot: data.isBot.present ? data.isBot.value : this.isBot,
+      fromHistory: data.fromHistory.present
+          ? data.fromHistory.value
+          : this.fromHistory,
+      notified: data.notified.present ? data.notified.value : this.notified,
     );
   }
 
@@ -3499,7 +3586,9 @@ class Message extends DataClass implements Insertable<Message> {
           ..write('heardOnMirror: $heardOnMirror, ')
           ..write('mirrorId: $mirrorId, ')
           ..write('relayCount: $relayCount, ')
-          ..write('isBot: $isBot')
+          ..write('isBot: $isBot, ')
+          ..write('fromHistory: $fromHistory, ')
+          ..write('notified: $notified')
           ..write(')'))
         .toString();
   }
@@ -3535,6 +3624,8 @@ class Message extends DataClass implements Insertable<Message> {
     mirrorId,
     relayCount,
     isBot,
+    fromHistory,
+    notified,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3568,7 +3659,9 @@ class Message extends DataClass implements Insertable<Message> {
           other.heardOnMirror == this.heardOnMirror &&
           other.mirrorId == this.mirrorId &&
           other.relayCount == this.relayCount &&
-          other.isBot == this.isBot);
+          other.isBot == this.isBot &&
+          other.fromHistory == this.fromHistory &&
+          other.notified == this.notified);
 }
 
 class MessagesCompanion extends UpdateCompanion<Message> {
@@ -3601,6 +3694,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
   final Value<int?> mirrorId;
   final Value<int> relayCount;
   final Value<bool> isBot;
+  final Value<bool?> fromHistory;
+  final Value<bool?> notified;
   const MessagesCompanion({
     this.id = const Value.absent(),
     this.packetId = const Value.absent(),
@@ -3631,6 +3726,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.mirrorId = const Value.absent(),
     this.relayCount = const Value.absent(),
     this.isBot = const Value.absent(),
+    this.fromHistory = const Value.absent(),
+    this.notified = const Value.absent(),
   });
   MessagesCompanion.insert({
     this.id = const Value.absent(),
@@ -3662,6 +3759,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.mirrorId = const Value.absent(),
     this.relayCount = const Value.absent(),
     this.isBot = const Value.absent(),
+    this.fromHistory = const Value.absent(),
+    this.notified = const Value.absent(),
   }) : packetId = Value(packetId),
        fromNum = Value(fromNum),
        toNum = Value(toNum),
@@ -3697,6 +3796,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Expression<int>? mirrorId,
     Expression<int>? relayCount,
     Expression<bool>? isBot,
+    Expression<bool>? fromHistory,
+    Expression<bool>? notified,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3728,6 +3829,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       if (mirrorId != null) 'mirror_id': mirrorId,
       if (relayCount != null) 'relay_count': relayCount,
       if (isBot != null) 'is_bot': isBot,
+      if (fromHistory != null) 'from_history': fromHistory,
+      if (notified != null) 'notified': notified,
     });
   }
 
@@ -3761,6 +3864,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Value<int?>? mirrorId,
     Value<int>? relayCount,
     Value<bool>? isBot,
+    Value<bool?>? fromHistory,
+    Value<bool?>? notified,
   }) {
     return MessagesCompanion(
       id: id ?? this.id,
@@ -3792,6 +3897,8 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       mirrorId: mirrorId ?? this.mirrorId,
       relayCount: relayCount ?? this.relayCount,
       isBot: isBot ?? this.isBot,
+      fromHistory: fromHistory ?? this.fromHistory,
+      notified: notified ?? this.notified,
     );
   }
 
@@ -3887,6 +3994,12 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     if (isBot.present) {
       map['is_bot'] = Variable<bool>(isBot.value);
     }
+    if (fromHistory.present) {
+      map['from_history'] = Variable<bool>(fromHistory.value);
+    }
+    if (notified.present) {
+      map['notified'] = Variable<bool>(notified.value);
+    }
     return map;
   }
 
@@ -3921,7 +4034,9 @@ class MessagesCompanion extends UpdateCompanion<Message> {
           ..write('heardOnMirror: $heardOnMirror, ')
           ..write('mirrorId: $mirrorId, ')
           ..write('relayCount: $relayCount, ')
-          ..write('isBot: $isBot')
+          ..write('isBot: $isBot, ')
+          ..write('fromHistory: $fromHistory, ')
+          ..write('notified: $notified')
           ..write(')'))
         .toString();
   }
@@ -9401,6 +9516,8 @@ typedef $$MessagesTableCreateCompanionBuilder =
       Value<int?> mirrorId,
       Value<int> relayCount,
       Value<bool> isBot,
+      Value<bool?> fromHistory,
+      Value<bool?> notified,
     });
 typedef $$MessagesTableUpdateCompanionBuilder =
     MessagesCompanion Function({
@@ -9433,6 +9550,8 @@ typedef $$MessagesTableUpdateCompanionBuilder =
       Value<int?> mirrorId,
       Value<int> relayCount,
       Value<bool> isBot,
+      Value<bool?> fromHistory,
+      Value<bool?> notified,
     });
 
 class $$MessagesTableFilterComposer
@@ -9587,6 +9706,16 @@ class $$MessagesTableFilterComposer
 
   ColumnFilters<bool> get isBot => $composableBuilder(
     column: $table.isBot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get fromHistory => $composableBuilder(
+    column: $table.fromHistory,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notified => $composableBuilder(
+    column: $table.notified,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -9744,6 +9873,16 @@ class $$MessagesTableOrderingComposer
     column: $table.isBot,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get fromHistory => $composableBuilder(
+    column: $table.fromHistory,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notified => $composableBuilder(
+    column: $table.notified,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$MessagesTableAnnotationComposer
@@ -9859,6 +9998,14 @@ class $$MessagesTableAnnotationComposer
 
   GeneratedColumn<bool> get isBot =>
       $composableBuilder(column: $table.isBot, builder: (column) => column);
+
+  GeneratedColumn<bool> get fromHistory => $composableBuilder(
+    column: $table.fromHistory,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get notified =>
+      $composableBuilder(column: $table.notified, builder: (column) => column);
 }
 
 class $$MessagesTableTableManager
@@ -9918,6 +10065,8 @@ class $$MessagesTableTableManager
                 Value<int?> mirrorId = const Value.absent(),
                 Value<int> relayCount = const Value.absent(),
                 Value<bool> isBot = const Value.absent(),
+                Value<bool?> fromHistory = const Value.absent(),
+                Value<bool?> notified = const Value.absent(),
               }) => MessagesCompanion(
                 id: id,
                 packetId: packetId,
@@ -9948,6 +10097,8 @@ class $$MessagesTableTableManager
                 mirrorId: mirrorId,
                 relayCount: relayCount,
                 isBot: isBot,
+                fromHistory: fromHistory,
+                notified: notified,
               ),
           createCompanionCallback:
               ({
@@ -9980,6 +10131,8 @@ class $$MessagesTableTableManager
                 Value<int?> mirrorId = const Value.absent(),
                 Value<int> relayCount = const Value.absent(),
                 Value<bool> isBot = const Value.absent(),
+                Value<bool?> fromHistory = const Value.absent(),
+                Value<bool?> notified = const Value.absent(),
               }) => MessagesCompanion.insert(
                 id: id,
                 packetId: packetId,
@@ -10010,6 +10163,8 @@ class $$MessagesTableTableManager
                 mirrorId: mirrorId,
                 relayCount: relayCount,
                 isBot: isBot,
+                fromHistory: fromHistory,
+                notified: notified,
               ),
           withReferenceMapper: (p0) => p0
               .map(

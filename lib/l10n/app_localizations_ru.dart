@@ -9,6 +9,24 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get channelNotificationsName => 'Сообщения в каналах';
+
+  @override
+  String get channelNotificationsDescription =>
+      'Новые сообщения в выбранных каналах.';
+
+  @override
+  String get enableChannelMessages =>
+      'Включить уведомления о сообщениях канала';
+
+  @override
+  String get disableChannelMessages =>
+      'Отключить уведомления о сообщениях канала';
+
+  @override
+  String get hideMirrorChannel => 'Скрыть канал';
+
+  @override
   String get mirrorSettingsScope =>
       'Настройки зеркала сохраняются для выбранной ноды. У режима «Без ноды» свои настройки зеркала.';
 

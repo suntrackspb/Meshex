@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
+import '../../app/notify_providers.dart';
 import '../../core/proto/mesh.dart';
 import '../../data/database.dart';
 import '../../data/message_sender.dart';
@@ -64,26 +65,7 @@ class ChatPage extends ConsumerWidget {
                   children: [
                     if (all.isNotEmpty) _Header(context.l10n.channels_88a8ec),
                     for (final c in all)
-                      MeshTile(
-                        title: c.title,
-                        subtitle: c.index == null
-                            ? context.l10n.mirrorOnly_cb09e9
-                            : c.primary
-                            ? context.l10n.primary_8a174a
-                            : context.l10n.channel_6a801e((c.index).toString()),
-                        leading: CircleAvatar(
-                          child: c.index == null
-                              ? const Icon(Icons.cloud_outlined, size: 18)
-                              : Text('${c.index}'),
-                        ),
-                        trailing: _UnreadBadge(c.key),
-                        selected: wide && c.key == selected,
-                        onTap: () => context.go(ChatPage.location(c.key)),
-                        // Канал только из зеркала можно скрыть.
-                        onContextAction: c.index == null
-                            ? () => _hide(context, ref, c)
-                            : null,
-                      ),
+                      ChatChannelTile(c, selected: wide && c.key == selected),
                     if (dms.isNotEmpty)
                       _Header(context.l10n.directMessages_96a4a7),
                     for (final d in dms)
@@ -104,6 +86,95 @@ class ChatPage extends ConsumerWidget {
         icon: Icons.forum_outlined,
         text: context.l10n.selectAChannelOrConversation_3b7ddb,
       ),
+    );
+  }
+}
+
+enum _ChannelAction { toggle, hide }
+
+class ChatChannelTile extends ConsumerWidget {
+  const ChatChannelTile(this.c, {super.key, this.selected = false});
+  final ChatChannel c;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final db = ref.watch(databaseProvider);
+    final state = ref.watch(channelAlertProvider(c.key));
+    final enabled = state.value ?? false;
+    final colors = Theme.of(context).colorScheme;
+    final strings = context.l10n;
+    final label = enabled
+        ? strings.disableChannelMessages
+        : strings.enableChannelMessages;
+    Future<void> toggle() => db.setChannelAlert(c.key, !enabled);
+
+    Future<void> menu() async {
+      final action = await showModalBottomSheet<_ChannelAction>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(
+                  enabled
+                      ? Icons.notifications_off_outlined
+                      : Icons.notifications_outlined,
+                ),
+                title: Text(label),
+                enabled: state.hasValue,
+                onTap: () => Navigator.pop(ctx, _ChannelAction.toggle),
+              ),
+              if (c.index == null)
+                ListTile(
+                  leading: const Icon(Icons.visibility_off_outlined),
+                  title: Text(strings.hideMirrorChannel),
+                  onTap: () => Navigator.pop(ctx, _ChannelAction.hide),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (!context.mounted || ref.read(databaseProvider) != db) return;
+      if (action == _ChannelAction.hide) {
+        await _hide(context, ref, c);
+      } else if (action == _ChannelAction.toggle) {
+        await toggle();
+      }
+    }
+
+    return MeshTile(
+      title: c.title,
+      subtitle: c.index == null
+          ? context.l10n.mirrorOnly_cb09e9
+          : c.primary
+          ? context.l10n.primary_8a174a
+          : context.l10n.channel_6a801e((c.index).toString()),
+      leading: CircleAvatar(
+        child: c.index == null
+            ? const Icon(Icons.cloud_outlined, size: 18)
+            : Text('${c.index}'),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _UnreadBadge(c.key),
+          IconButton(
+            tooltip: label,
+            icon: Icon(
+              enabled
+                  ? Icons.notifications_outlined
+                  : Icons.notifications_off_outlined,
+            ),
+            color: enabled ? colors.primary : colors.onSurfaceVariant,
+            onPressed: state.hasValue ? toggle : null,
+          ),
+        ],
+      ),
+      selected: selected,
+      onTap: () => context.go(ChatPage.location(c.key)),
+      onContextAction: menu,
     );
   }
 }

@@ -19,6 +19,12 @@ enum NotifyChannel {
     'Сообщения, отправленные тебе напрямую.',
     NotifyGroup.messages,
   ),
+  channelMessages(
+    'channel_messages',
+    'Сообщения в каналах',
+    'Новые сообщения в выбранных каналах.',
+    NotifyGroup.messages,
+  ),
   replies(
     'replies_mentions',
     'Ответы и упоминания',

@@ -2,13 +2,15 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:meshex/core/proto/mesh.dart';
 import 'package:meshex/data/database.dart';
+import 'package:meshex/data/mirror_ingest.dart';
+import 'package:meshex/mirror/mirror_models.dart';
 import 'package:meshex/data/notify/alert_watcher.dart';
 import 'package:meshex/data/notify/message_alerts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const me = 0x1111;
 const peer = 0x2222;
-final now = DateTime(2026, 10, 21, 12);
+final now = DateTime.now();
 
 Message msg({
   int id = 1,
@@ -231,6 +233,128 @@ void main() {
       );
       expect(alerts.single.kind, AlertKind.reply);
       expect(alerts.single.chat, 'longfast');
+    });
+
+    test(
+      'channel bell is local and cannot override special categories',
+      () async {
+        expect(await w.check(msg()), isNull);
+        await db.setChannelAlert('longfast', true);
+        expect((await w.check(msg()))?.kind, AlertKind.channel);
+        expect(await w.check(msg(channelKey: 'service')), isNull);
+        expect(await w.check(msg(to: 123)), isNull);
+        expect((await w.check(msg(body: '@DU')))?.kind, AlertKind.mention);
+        settings = const AlertSettings(mention: false);
+        expect(await w.check(msg(body: '@DU')), isNull);
+        visible.add('longfast');
+        expect(await w.check(msg()), isNull);
+        visible.clear();
+        await db.setChannelAlert('longfast', false);
+        expect(await w.check(msg()), isNull);
+      },
+    );
+
+    MirrorMessage mirror(int id, String text, DateTime time) => MirrorMessage(
+      id: id,
+      packetId: id,
+      fromId: '!00002222',
+      channel: 'LongFast',
+      text: text,
+      receivedAt: time,
+    );
+
+    test(
+      'only previously unseen unread mentions alert on history load',
+      () async {
+        final ingest = MirrorIngest(db);
+        final read = now.subtract(const Duration(days: 2));
+        await db.setSetting(
+          AppSettingKeys.channelRead('longfast'),
+          read.toIso8601String(),
+        );
+        await db.setChannelAlert('longfast', true);
+        final batch = [
+          mirror(40, 'DU, прочитано', read),
+          mirror(41, 'DU, пропущено', read.add(const Duration(hours: 1))),
+          mirror(42, 'свежая история', now),
+        ];
+        await ingest.messages(batch);
+        await pumpEventQueue(times: 60);
+        expect(alerts.single.kind, AlertKind.mention);
+        expect(alerts.single.body, 'DU, пропущено');
+        await db.markNotified(alerts.single.id);
+        await ingest.messages(batch);
+        await pumpEventQueue(times: 60);
+        expect(alerts, hasLength(1));
+        final row = await (db.select(
+          db.messages,
+        )..where((m) => m.packetId.equals(41))).getSingle();
+        expect(row.notified, isTrue);
+        expect(await w.check(row), isNull);
+      },
+    );
+
+    test('live mirror and radio duplicates alert once', () async {
+      await db.setChannelAlert('longfast', true);
+      await insert(
+        MessagesCompanion.insert(
+          packetId: 60,
+          fromNum: peer,
+          toNum: broadcastNum,
+          body: 'radio',
+          rxTime: now,
+          channelKey: const Value('longfast'),
+        ),
+      );
+      await MirrorIngest(db).messages([
+        mirror(60, 'radio', now),
+        mirror(61, 'live', now),
+      ], live: true);
+      await pumpEventQueue(times: 60);
+      expect(alerts.map((a) => a.body), ['radio', 'live']);
+    });
+
+    test(
+      'history arriving during startup respects the mention switch',
+      () async {
+        w.dispose();
+        w = AlertWatcher(
+          db,
+          me: () => me,
+          settings: () => settings,
+          isChatVisible: visible.contains,
+          onAlert: alerts.add,
+        );
+        final ingest = MirrorIngest(db);
+        final old = now.subtract(const Duration(days: 1));
+        await w.start(prepare: () => ingest.messages([mirror(71, '@DU', old)]));
+        await pumpEventQueue(times: 60);
+        expect(alerts.single.kind, AlertKind.mention);
+        settings = const AlertSettings(mention: false);
+        await ingest.messages([mirror(72, '@DU', old)]);
+        await pumpEventQueue(times: 60);
+        expect(alerts, hasLength(1));
+      },
+    );
+
+    test('mirror without a radio has its own channel switches', () async {
+      final other = AppDatabase(NativeDatabase.memory(), db);
+      addTearDown(other.close);
+      await db.setChannelAlert('longfast', true);
+      expect(await other.channelAlertEnabled('longfast'), isFalse);
+      final watcher = AlertWatcher(
+        other,
+        me: () => null,
+        settings: () => settings,
+        isChatVisible: visible.contains,
+        onAlert: alerts.add,
+      );
+      addTearDown(watcher.dispose);
+      await other.setChannelAlert('longfast', true);
+      await watcher.start();
+      await MirrorIngest(other).messages([mirror(81, 'live', now)], live: true);
+      await pumpEventQueue(times: 60);
+      expect(alerts.single.kind, AlertKind.channel);
     });
 
     test('old, disabled and visible are skipped', () async {

@@ -80,7 +80,10 @@ abstract final class AppSettingKeys {
   /// выключить пересылку, не меняя настройку ноды.
   static const mqttProxyLocal = 'mqtt.proxyLocal';
 
-  /// Уведомления ('true'/'false', по умолчанию — включены).
+  /// Обычные сообщения канала по умолчанию выключены.
+  static String notifyChannel(String key) => 'notify.channel.$key';
+
+  /// Глобальные уведомления по умолчанию включены.
   static const notifyDirect = 'notify.direct';
   static const notifyReaction = 'notify.reaction';
   static const notifyReply = 'notify.reply';
@@ -321,6 +324,12 @@ class Messages extends Table {
   IntColumn get relayCount => integer().withDefault(const Constant(0))();
   BoolColumn get isBot => boolean().withDefault(const Constant(false))();
 
+  /// История зеркала или импорт из другой базы. null для старых записей.
+  BoolColumn get fromHistory => boolean().nullable()();
+
+  /// ОС приняла уведомление. Не означает, что пользователь прочёл сообщение.
+  BoolColumn get notified => boolean().nullable()();
+
   @override
   List<Set<Column>> get uniqueKeys => [
     {packetId, fromNum},
@@ -520,7 +529,7 @@ class AppDatabase extends _$AppDatabase {
   final AppDatabase? settings;
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   // До первого релиза схема пересоздаётся целиком (данные — кэш с ноды).
   // После релиза — нормальные пошаговые миграции.
@@ -601,6 +610,10 @@ class AppDatabase extends _$AppDatabase {
       }
     },
     14: (m) => _addColumn(m, nodes, nodes.macaddr),
+    20: (m) async {
+      await _addColumn(m, messages, messages.fromHistory);
+      await _addColumn(m, messages, messages.notified);
+    },
     19: (m) async {
       await m.createTable(stickerInstalls);
       await (delete(
@@ -967,6 +980,37 @@ class AppDatabase extends _$AppDatabase {
       );
     }
   });
+
+  Future<void> markNotified(int id) async {
+    await (update(messages)..where((m) => m.id.equals(id))).write(
+      const MessagesCompanion(notified: Value(true)),
+    );
+  }
+
+  // Подписки на каналы принадлежат конкретной ноде или режиму без ноды.
+  SimpleSelectStatement<$AppSettingsTable, AppSetting> _channelAlert(
+    String key,
+  ) =>
+      select(appSettings)
+        ..where((s) => s.key.equals(AppSettingKeys.notifyChannel(key)));
+
+  Stream<bool> watchChannelAlert(String key) => _channelAlert(
+    key,
+  ).watchSingleOrNull().map((row) => row?.value == 'true').distinct();
+
+  Future<bool> channelAlertEnabled(String key) async =>
+      (await _channelAlert(key).getSingleOrNull())?.value == 'true';
+
+  Future<void> setChannelAlert(String key, bool enabled) async {
+    final setting = AppSettingKeys.notifyChannel(key);
+    if (enabled) {
+      await into(appSettings).insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: setting, value: 'true'),
+      );
+    } else {
+      await (delete(appSettings)..where((s) => s.key.equals(setting))).go();
+    }
+  }
 
   // Не используем getSetting/setSetting: они перенаправляют в общую базу.
   // Старый общий список намеренно не наследуем: неизвестно, для какой ноды

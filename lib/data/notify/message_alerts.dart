@@ -1,13 +1,15 @@
 import '../../core/notify/notify_channels.dart';
+import '../../core/proto/mesh.dart';
 import '../database.dart';
 import '../mentions.dart';
 import '../message_content.dart';
 
 /// Повод уведомить о сообщении.
-enum AlertKind { direct, reaction, reply, mention }
+enum AlertKind { direct, reaction, reply, mention, channel }
 
 /// Канал уведомлений Android для вида уведомления.
 NotifyChannel notifyChannelFor(AlertKind k) => switch (k) {
+  AlertKind.channel => NotifyChannel.channelMessages,
   AlertKind.direct => NotifyChannel.direct,
   AlertKind.reaction => NotifyChannel.reactions,
   AlertKind.reply || AlertKind.mention => NotifyChannel.replies,
@@ -28,6 +30,7 @@ class AlertSettings {
   final bool mention;
 
   bool allows(AlertKind k) => switch (k) {
+    AlertKind.channel => true,
     AlertKind.direct => direct,
     AlertKind.reaction => reaction,
     AlertKind.reply => reply,
@@ -45,10 +48,12 @@ class AlertContext {
     this.targetIsMine = false,
     this.senderIgnored = false,
     this.channelMuted = false,
+    this.channelEnabled = false,
     this.senderMuted = false,
   });
 
-  final int me;
+  final int? me;
+  final bool channelEnabled;
   final String myShortName;
   final String myLongName;
   final String myUserId;
@@ -64,8 +69,7 @@ class AlertContext {
 
 /// Решение «уведомлять ли» — чистая функция, без UI и платформы.
 abstract final class MessageAlerts {
-  /// Сообщение старше этого при появлении в базе — история (зеркало,
-  /// повтор ноды), не уведомляем.
+  /// Срок актуальности для сообщений вне явной загрузки истории.
   static const maxAge = Duration(minutes: 10);
 
   static AlertKind? classify(Message m, AlertContext c) {
@@ -75,6 +79,7 @@ abstract final class MessageAlerts {
       return null;
     }
     final direct = m.toNum == c.me;
+    if (!direct && m.toNum != broadcastNum) return null;
     // Личка от этого не «замолкает»: mute — настройка канала.
     if (!direct && c.channelMuted) return null;
     if (content is TextMessageContent && m.emoji != 0) {
@@ -82,17 +87,18 @@ abstract final class MessageAlerts {
     }
     if (direct) return AlertKind.direct;
     if (m.replyId != null && c.targetIsMine) return AlertKind.reply;
-    if (content is TextMessageContent &&
+    if (c.me != null &&
+        content is TextMessageContent &&
         NodeMentions.mentions(
           content.text,
-          c.me,
+          c.me!,
           shortName: c.myShortName,
           longName: c.myLongName,
           userId: c.myUserId,
         )) {
       return AlertKind.mention;
     }
-    return null;
+    return c.channelEnabled ? AlertKind.channel : null;
   }
 
   /// [name] встречается в тексте отдельным словом (без учёта регистра;
@@ -134,7 +140,7 @@ abstract final class MessageAlerts {
         title: replyTitle?.call(where) ?? '$where · ответ',
         body: body,
       ),
-      AlertKind.mention => (title: where, body: body),
+      AlertKind.mention || AlertKind.channel => (title: where, body: body),
     };
   }
 

@@ -7,6 +7,7 @@ import '../core/notify/local_notifier.dart';
 import '../core/radio/journal.dart';
 import '../data/message_filter.dart';
 import '../data/database.dart';
+import '../data/node_dbs.dart';
 import '../data/notify/alert_watcher.dart';
 import '../data/notify/message_alerts.dart';
 import '../data/notify/open_chats.dart';
@@ -20,6 +21,10 @@ import 'locale_provider.dart';
 import '../l10n/l10n.dart';
 
 final openChatsProvider = Provider<OpenChats>((ref) => OpenChats());
+
+final channelAlertProvider = StreamProvider.autoDispose.family<bool, String>(
+  (ref, key) => ref.watch(databaseProvider).watchChannelAlert(key),
+);
 
 /// Включённые типы уведомлений (по умолчанию все).
 final alertSettingsProvider = StreamProvider<AlertSettings>(
@@ -78,6 +83,7 @@ final messageAlertsProvider = Provider<AlertWatcher>((ref) {
     fireImmediately: true,
   );
 
+  final active = ref.watch(activeNodeDbProvider);
   final watcher = AlertWatcher(
     db,
     unsupportedLabel: () => ref.read(appStringsProvider).unsupportedMessage,
@@ -86,7 +92,7 @@ final messageAlertsProvider = Provider<AlertWatcher>((ref) {
         ref.read(appStringsProvider).notificationReplyTitle(where),
     reactionBody: (reaction, target) =>
         ref.read(appStringsProvider).notificationReactionBody(reaction, target),
-    me: () => ref.read(radioProvider).myNodeNum,
+    me: () => active == noNodeDb ? null : active,
     settings: () => settings,
     isChatVisible: (chat) =>
         open.isOpen(chat) &&
@@ -101,6 +107,7 @@ final messageAlertsProvider = Provider<AlertWatcher>((ref) {
           payload: a.chat,
           channel: notifyChannelFor(a.kind),
         )
+        .then((_) => db.markNotified(a.id))
         .catchError(
           (Object e) => journal.add(JournalKind.app, 'Уведомление: $e'),
         ),
@@ -144,7 +151,7 @@ final messageAlertsProvider = Provider<AlertWatcher>((ref) {
     // Десктоп: окно могло быть в трее или свёрнуто.
     ref.read(desktopTrayProvider)?.bringToFront();
   });
-  () async {
+  Future<void> prepare() async {
     await notifier.init();
     // Разрешение спрашиваем один раз, при первом запуске.
     if (Platform.isIOS || Platform.isMacOS || Platform.isAndroid) {
@@ -153,8 +160,11 @@ final messageAlertsProvider = Provider<AlertWatcher>((ref) {
         await notifier.requestPermission();
       }
     }
-    await watcher.start();
-    await traces.start();
+  }
+
+  () async {
+    await watcher.start(prepare: prepare);
+    if (ref.mounted) await traces.start();
   }().catchError(
     (Object e) => journal.add(JournalKind.app, 'Уведомления не запущены: $e'),
   );

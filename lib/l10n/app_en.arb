@@ -1,4 +1,9 @@
 {
+  "channelNotificationsName": "Channel messages",
+  "channelNotificationsDescription": "New messages in selected channels.",
+  "enableChannelMessages": "Enable channel message notifications",
+  "disableChannelMessages": "Disable channel message notifications",
+  "hideMirrorChannel": "Hide channel",
   "mirrorSettingsScope": "Mirror settings are saved for the selected node. Mirror-only mode has its own settings.",
   "journalAir": "Radio traffic",
   "@@locale": "en",

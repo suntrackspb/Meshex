@@ -8,6 +8,7 @@ void main() {
     expect(notifyChannelFor(AlertKind.reaction), NotifyChannel.reactions);
     expect(notifyChannelFor(AlertKind.reply), NotifyChannel.replies);
     expect(notifyChannelFor(AlertKind.mention), NotifyChannel.replies);
+    expect(notifyChannelFor(AlertKind.channel), NotifyChannel.channelMessages);
     final ids = NotifyChannel.values.map((c) => c.id).toSet();
     expect(ids.length, NotifyChannel.values.length);
     expect(ids, isNot(contains(NotifyChannel.legacyId)));

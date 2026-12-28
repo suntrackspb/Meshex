@@ -9,6 +9,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get channelNotificationsName => 'Channel messages';
+
+  @override
+  String get channelNotificationsDescription =>
+      'New messages in selected channels.';
+
+  @override
+  String get enableChannelMessages => 'Enable channel message notifications';
+
+  @override
+  String get disableChannelMessages => 'Disable channel message notifications';
+
+  @override
+  String get hideMirrorChannel => 'Hide channel';
+
+  @override
   String get mirrorSettingsScope =>
       'Mirror settings are saved for the selected node. Mirror-only mode has its own settings.';
 

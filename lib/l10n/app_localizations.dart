@@ -98,6 +98,36 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @channelNotificationsName.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сообщения в каналах'**
+  String get channelNotificationsName;
+
+  /// No description provided for @channelNotificationsDescription.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новые сообщения в выбранных каналах.'**
+  String get channelNotificationsDescription;
+
+  /// No description provided for @enableChannelMessages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить уведомления о сообщениях канала'**
+  String get enableChannelMessages;
+
+  /// No description provided for @disableChannelMessages.
+  ///
+  /// In ru, this message translates to:
+  /// **'Отключить уведомления о сообщениях канала'**
+  String get disableChannelMessages;
+
+  /// No description provided for @hideMirrorChannel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Скрыть канал'**
+  String get hideMirrorChannel;
+
   /// No description provided for @mirrorSettingsScope.
   ///
   /// In ru, this message translates to:

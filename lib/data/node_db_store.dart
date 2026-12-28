@@ -11,7 +11,9 @@ import 'node_dbs.dart';
 /// Копирование сообщений из присоединённой базы `src`: параметры —
 /// старый и новый свой номер (для from_num, затем для to_num).
 String transferMessagesSql(List<String> cols) {
-  String col(String c) => c == 'from_num' || c == 'to_num'
+  String col(String c) => c == 'from_history'
+      ? '1'
+      : c == 'from_num' || c == 'to_num'
       ? 'CASE WHEN $c = ? THEN ? ELSE $c END'
       : c;
   final from = cols.indexOf('from_num'), to = cols.indexOf('to_num');
